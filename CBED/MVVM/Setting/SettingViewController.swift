@@ -159,7 +159,7 @@ final class SettingViewController: UIViewController {
     }
 
     /// V261206 — renders the app version + build number into the Settings
-    /// version row, e.g. "Version 261125.1 (1)".
+    /// version row, e.g. "Version 261206 (1)".
     ///
     /// Read dynamically from `Bundle.main.infoDictionary` so the displayed
     /// value can never drift from the shipped binary. The fallback literals
