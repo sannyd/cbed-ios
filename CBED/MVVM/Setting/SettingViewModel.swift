@@ -11,6 +11,10 @@ extension SettingViewModel {
         let buttonEditTrigger: Observable<Void>
         let buttonDeactivateTrigger: Observable<Void>
         let buttonSaveTrigger: Observable<(Int, Int)>
+        /// 2026-12-09 — the student picked a new "Exam location" in the
+        /// Settings menu. The value is pushed to the server so the
+        /// backend can auto-detect the NextGen cohort from it.
+        let examLocationTrigger: Observable<String>
     }
     
     struct Output {
@@ -35,7 +39,21 @@ struct SettingViewModel: ViewModel {
         let userProfile = input
             .viewWillAppear
             .map { _ in Storage.profileInfo }
-        
+
+        // 2026-12-09 — push the exam location to the server whenever the
+        // student changes it in the Settings menu.
+        //
+        // NOTE: `SettingViewModel` is a STRUCT, so `[weak self]` is not
+        // allowed here (the same build error the ForgotPasswordNavigator
+        // hit). The closure captures `self` strongly for the lifetime
+        // of the subscription, which is disposed with the dispose bag.
+        let examLocationPush = self.pushExamLocation
+        input.examLocationTrigger
+            .flatMapLatest { location -> Observable<Void> in
+                examLocationPush(location)
+            }
+            .subscribe()
+            .disposed(by: disposeBag)
         let restorePurchaseSuccess = input
             .buttonRestorePurchaseTrigger
             .flatMapLatest { _ in
@@ -125,6 +143,28 @@ struct SettingViewModel: ViewModel {
             }
     }
     
+    /// 2026-12-09 — push the chosen exam location to the server.
+    ///
+    /// The server-side copy is what lets the backend auto-detect the
+    /// NextGen cohort (`User.save()` syncs `is_nextgen` when the
+    /// location is "NextGen"), which in turn drives the Scoreboard
+    /// leaderboards and the NextGen pill decluttering.
+    ///
+    /// The response is discarded: the caller only needs the push to
+    /// have happened. `Storage.profileInfo` is refreshed anyway by the
+    /// other profile fetches in this screen.
+    private func pushExamLocation(_ location: String) -> Observable<Void> {
+        let request = UpdateProfileRequestM(examLocation: location)
+        return self.useCase
+            .updateProfileInfo(request: request, imageData: nil)
+            .trackActivity(activityIndicator)
+            .trackError(errorTracker)
+            .map { _ in () }
+            .catch { _ in
+                .never()
+            }
+    }
+
     private func updateProfile(essayCount: Int, mptCount: Int) -> Observable<ProfileInfoM> {
         let request = UpdateProfileRequestM(essayCount: essayCount, mptCount: mptCount)
         return self.useCase

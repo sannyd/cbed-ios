@@ -113,6 +113,10 @@ final class SettingViewController: UIViewController {
     @IBOutlet weak var appearanceSegmentedControl: UISegmentedControl!
     @IBOutlet weak var fontSizeTextfield: UITextField!
     @IBOutlet weak var examLocationMenu: SwiftyMenu!
+
+    /// 2026-12-09 — publishes the chosen "Exam location" so the view
+    /// model can push it to the server.
+    private let examLocationTrigger = PublishRelay<String>()
     
     @IBOutlet weak var essayTextfield: UITextField!
     @IBOutlet weak var mptTextfield: UITextField!
@@ -221,6 +225,11 @@ final class SettingViewController: UIViewController {
             guard let self else { return }
             if let examLocation = item.retrievableValue as? ExamLocation {
                 Storage.examLocation = examLocation
+                // 2026-12-09 — push the choice to the server so the
+                // backend can auto-detect the NextGen cohort from it.
+                // The local copy is updated first, so the UI is correct
+                // even if the push fails.
+                self.examLocationTrigger.accept(examLocation.rawValue)
             }
         }
     }
@@ -399,7 +408,8 @@ final class SettingViewController: UIViewController {
                                            buttonRestorePurchaseTrigger: buttonRestorePurchase.rxButtonTapped,
                                            buttonEditTrigger: buttonEdit.rxButtonTapped,
                                            buttonDeactivateTrigger: buttonDeactivate.rxButtonTapped,
-                                           buttonSaveTrigger: buttonSaveTrigger
+                                           buttonSaveTrigger: buttonSaveTrigger,
+                                           examLocationTrigger: examLocationTrigger.asObservable()
         )
         let output = viewModel.transform(input, disposeBag: disposeBag)
         

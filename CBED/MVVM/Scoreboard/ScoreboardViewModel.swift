@@ -147,6 +147,17 @@ extension ScoreboardViewModel {
         /// iterates this list to show/hide chips and to scroll the
         /// active chip into view.
         let availableSections: Observable<[SectionFilter]>
+        /// 2026-12-09 — True when the logged-in user is on the NextGen
+        /// curriculum. True when EITHER the server's derived `is_nextgen`
+        /// flag is set OR the exam location is "NextGen" (the local
+        /// Settings choice, which is also what the client pushes to the
+        /// server).
+        ///
+        /// Drives the Scoreboard pill decluttering: a NextGen student
+        /// does not get the Baby Bar cycles (they never sit those exams)
+        /// and does not get the MBE chip (they never took the legacy MBE
+        /// track); NG 1-Choice is selected instead.
+        let isCurrentUserNextgen: Observable<Bool>
         /// V11.1: the currently-active section filter. Reflects the
         /// sectionFilter BehaviorRelay, which is auto-reset to MBE
         /// when the active filter becomes grading-only during a cycle
@@ -209,7 +220,39 @@ struct ScoreboardViewModel: ViewModel {
         let examCycle = BehaviorRelay<ExamCycle>(value: .emailZoom)
         // Default to MBE now that `.all` is gone — the user explicitly asked
         // for "the first selected chip must default to MBE".
-        let sectionFilter = BehaviorRelay<SectionFilter>(value: .mbe)
+        // 2026-12-09 — is the logged-in user on the NextGen curriculum?
+        //
+        // Two independent signals, either of which is enough:
+        //   - the SERVER's derived flag (`is_nextgen`), which is True
+        //     when the server knows the exam location is "NextGen" or
+        //     an admin flagged the user;
+        //   - the LOCAL Settings choice (`Storage.examLocation`), which
+        //     is the value the client pushes to the server. It is read
+        //     locally so the UI is right immediately after the student
+        //     changes it, without waiting for a round trip.
+        let isCurrentUserNextgen = input
+            .viewWillAppear
+            .map { _ -> Bool in
+                let serverSaysNextgen = Storage.profileInfo?.isNextgen ?? false
+                let locationSaysNextgen = (Storage.examLocation == .nextGen)
+                return serverSaysNextgen || locationSaysNextgen
+            }
+            .distinctUntilChanged()
+
+        // The default chip depends on the cohort. A legacy MBE student
+        // starts on MBE; a NextGen student starts on NG 1-Choice, because
+        // MBE is not one of their subjects and the MBE chip is hidden
+        // for them.
+        //
+        // The profile is read synchronously here (it is cached in
+        // `Storage`) so the FIRST render already has the right default.
+        // The reactive `isCurrentUserNextgen` stream below keeps it
+        // correct if the profile arrives later.
+        let isNextgenAtLaunch = (Storage.profileInfo?.isNextgen ?? false)
+            || (Storage.examLocation == .nextGen)
+
+        let sectionFilter = BehaviorRelay<SectionFilter>(
+            value: isNextgenAtLaunch ? .ng1Choice : .mbe)
         // V11.1: whether the Tutors sheet is currently presented. Drives
         // whether grading-only chips (Essays, M/PTs) are visible.
         let isTutorsSheetVisible = BehaviorRelay<Bool>(value: false)
@@ -329,17 +372,21 @@ struct ScoreboardViewModel: ViewModel {
         // get Essays / M/PTs graded by tutors. So when the active cycle
         // is either Baby Bar bucket, only the MBE chip is exposed.
         let availableSections = Observable
-            .combineLatest(examCycle, isTutorsSheetVisible)
-            .map { cycle, tutorsVisible -> [SectionFilter] in
+            .combineLatest(examCycle, isTutorsSheetVisible, isCurrentUserNextgen)
+            .map { cycle, tutorsVisible, isNextgen -> [SectionFilter] in
                 if cycle == .babyBarJun || cycle == .babyBarOct {
                     return [.mbe]
                 }
+                // 2026-12-09: a NextGen student never took the legacy MBE
+                // track, so the MBE chip is hidden for them and the
+                // NextGen pills take its place.
+                let legacy: [SectionFilter] = isNextgen ? [] : [.mbe]
                 if cycle == .emailZoom || tutorsVisible {
-                    return [.mbe, .essays, .mpt, .ng1Choice, .ng2Choice,
-                            .iqsDrafting, .iqsCounseling, .spt, .lrpt]
+                    return legacy + [.essays, .mpt, .ng1Choice, .ng2Choice,
+                                      .iqsDrafting, .iqsCounseling, .spt, .lrpt]
                 }
-                return [.mbe, .ng1Choice, .ng2Choice,
-                        .iqsDrafting, .iqsCounseling, .spt, .lrpt]
+                return legacy + [.ng1Choice, .ng2Choice,
+                                 .iqsDrafting, .iqsCounseling, .spt, .lrpt]
             }
             .distinctUntilChanged { $0.map { $0.label } == $1.map { $0.label } }
 
@@ -354,8 +401,9 @@ struct ScoreboardViewModel: ViewModel {
         // chip and the UI shows no active chip). With the reset, the
         // row immediately renders MBE-active.
         Observable
-            .combineLatest(examCycle, isTutorsSheetVisible, sectionFilter)
-            .subscribe(onNext: { cycle, tutorsVisible, filter in
+            .combineLatest(examCycle, isTutorsSheetVisible, sectionFilter,
+                           isCurrentUserNextgen)
+            .subscribe(onNext: { cycle, tutorsVisible, filter, isNextgen in
                 let isBabyBar = (cycle == .babyBarJun || cycle == .babyBarOct)
                 if isBabyBar && filter != .mbe {
                     sectionFilter.accept(.mbe)
@@ -364,6 +412,14 @@ struct ScoreboardViewModel: ViewModel {
                 let eligible = (cycle == .emailZoom) || tutorsVisible
                 if !eligible && filter.isGradingOnly {
                     sectionFilter.accept(.mbe)
+                    return
+                }
+                // 2026-12-09: a NextGen student has no MBE chip, so if
+                // MBE is active when we learn they are NextGen, move
+                // them to NG 1-Choice. Otherwise the data stream would
+                // filter by a chip that is not visible.
+                if isNextgen && filter == .mbe {
+                    sectionFilter.accept(.ng1Choice)
                 }
             })
             .disposed(by: disposeBag)
@@ -379,6 +435,7 @@ struct ScoreboardViewModel: ViewModel {
             error: errorTracker.asObservable(),
             tutorsTrigger: tutorsTriggerStream,
             availableSections: availableSections,
+            isCurrentUserNextgen: isCurrentUserNextgen,
             selectedSection: sectionFilter.asObservable()
         )
     }

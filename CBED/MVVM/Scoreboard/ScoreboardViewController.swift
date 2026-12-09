@@ -82,6 +82,13 @@ final class ScoreboardViewController: UIViewController {
         // `.emailZoom` (the leftmost chip), styled as selected at
         // first render and used to drive the initial data cohort.
         let examCycleTrigger = PublishRelay<ExamCycle>()
+        // Keep a reference: when the NextGen decluttering has to move the
+        // active cycle (because the current one is a hidden Baby Bar
+        // pill), the view model must be told too -- its `examCycle`
+        // relay is only fed by this trigger, so changing the view
+        // without publishing would leave the two layers disagreeing
+        // about which cohort is on screen.
+        self.examCycleTrigger = examCycleTrigger
         wireExamCycleChips(to: examCycleTrigger)
         // Fire the trigger immediately so the view-model sees the
         // initial selection (even though its BehaviorRelay also starts
@@ -126,6 +133,17 @@ final class ScoreboardViewController: UIViewController {
                 .asDriverOnErrorJustComplete()
                 .drive(onNext: { [weak self] tutors in
                     self?.presentTutorsSheet(tutors: tutors)
+                }),
+
+            output.isCurrentUserNextgen
+                .asDriverOnErrorJustComplete()
+                .drive(onNext: { [weak self] isNextgen in
+                    guard let self = self else { return }
+                    guard isNextgen != self.isCurrentUserNextgen else { return }
+                    self.isCurrentUserNextgen = isNextgen
+                    // Re-apply BOTH pill rows for the new cohort.
+                    self.refreshNextGenCyclePillsVisibility()
+                    self.refreshGradingChipsVisibility()
                 }),
 
             output.userProfile
@@ -345,6 +363,19 @@ final class ScoreboardViewController: UIViewController {
     /// Populated by `wireExamCycleChips`; nil-safe in `refreshExamChipSelection`.
     private var examCycleChips: [ExamCycle: CustomBorderButton] = [:]
 
+    /// The exam-cycle relay. Held so the NextGen decluttering can
+    /// publish a cycle change back to the view model.
+    private var examCycleTrigger: PublishRelay<ExamCycle>!
+
+    /// 2026-12-09 — True when the logged-in user is on the NextGen
+    /// curriculum. Set from `output.isCurrentUserNextgen` and consumed by
+    /// the pill-visibility helpers.
+    ///
+    /// A NextGen student never sits the Baby Bar exams and never took the
+    /// legacy MBE track, so those pills are hidden for them and NG 1-Choice
+    /// is selected instead.
+    private var isCurrentUserNextgen = false
+
     /// Wire each exam-cycle chip in the storyboard scroll row to its
     /// ExamCycle enum case. Mirrors `wireChipButtons` for the section
     /// filter row directly below — same pill styling, same selection
@@ -490,9 +521,25 @@ final class ScoreboardViewController: UIViewController {
         guard !sectionChipButtons.isEmpty else { return }
         let availableSet = Set(available)
         for (filter, button) in sectionChipButtons {
-            // Always-visible MBE must never be hidden; otherwise gate on
-            // membership in the available set.
-            let shouldShow = (filter == .mbe) || availableSet.contains(filter)
+            // MBE is always visible for a legacy student, and always
+            // hidden for a NextGen student (2026-12-09): they never took
+            // the legacy MBE track, so an MBE leaderboard is meaningless
+            // to them.
+            //
+            // The MBE rule is applied HERE as well as in
+            // `refreshGradingChipsVisibility` on purpose: this method
+            // runs from the `availableSections` driver and the other
+            // from the exam-cycle relay, so whichever fires last would
+            // otherwise win. Deciding it in both places makes the result
+            // independent of the emission order.
+            //
+            // Every other chip gates on membership in the available set.
+            let shouldShow: Bool
+            if filter == .mbe {
+                shouldShow = !isCurrentUserNextgen
+            } else {
+                shouldShow = availableSet.contains(filter)
+            }
             if button.isHidden == shouldShow { continue }
             button.isHidden = !shouldShow
         }
@@ -541,13 +588,28 @@ final class ScoreboardViewController: UIViewController {
         // NextGen chips + MBE: hidden for Baby Bar EXCEPT the MBE chip,
         // which must always be visible. Visible everywhere else,
         // including standard July / Feb + Email & Zoom.
+        //
+        // 2026-12-09: for a NextGen user the MBE chip is hidden too --
+        // they never took the legacy MBE track, so an MBE leaderboard is
+        // meaningless to them.
         for (filter, button) in sectionChipButtons {
             if button === essaysChipButton || button === mptsChipButton {
                 continue  // already handled above
             }
-            button.isHidden = isBabyBar ? (filter != .mbe) : false
+            if isBabyBar {
+                button.isHidden = (filter != .mbe)
+            } else {
+                button.isHidden = (isCurrentUserNextgen && filter == .mbe)
+            }
         }
         tutorsButton?.isHidden = isBabyBar
+
+        // 2026-12-09: a NextGen user never sits the Baby Bar exams, so
+        // those two cycle pills are hidden for them. If one of them was
+        // the active cycle when the user turned out to be NextGen, move
+        // to Email & Zoom so the screen is never showing a hidden pill's
+        // data.
+        refreshNextGenCyclePillsVisibility()
 
         // Force the stack to reflow immediately so the chips collapse
         // their layout footprint before the user perceives them.
@@ -560,6 +622,40 @@ final class ScoreboardViewController: UIViewController {
             .init(x: 0, y: sectionFilterScrollView.contentOffset.y),
             animated: false
         )
+    }
+
+    /// 2026-12-09 — hide the Baby Bar Jun / Baby Bar Oct cycle pills for a
+    /// NextGen user.
+    ///
+    /// A NextGen student sits the bar exam, not the Baby Bar, so those two
+    /// cycles are not theirs and the pills only add clutter. Email & Zoom,
+    /// July and Feb stay.
+    ///
+    /// If the active cycle is one of the hidden ones, it is moved to
+    /// Email & Zoom (the leftmost / default cycle) so the screen never
+    /// shows the data of a pill the user cannot see.
+    private func refreshNextGenCyclePillsVisibility() {
+        let babyBarCycles: [ExamCycle] = [.babyBarJun, .babyBarOct]
+
+        for cycle in babyBarCycles {
+            examCycleChips[cycle]?.isHidden = isCurrentUserNextgen
+        }
+
+        if isCurrentUserNextgen, babyBarCycles.contains(currentExamCycle) {
+            // The active cycle is about to be hidden -> move to the
+            // default cycle and restyle the chips.
+            //
+            // Publish through the trigger so the view model's
+            // `examCycle` relay follows. Without this the view would
+            // show Email & Zoom while the data stream kept rendering
+            // the Baby Bar cohort.
+            currentExamCycle = .emailZoom
+            refreshExamChipSelection(.emailZoom)
+            examCycleTrigger?.accept(.emailZoom)
+        }
+
+        examCycleStack.setNeedsLayout()
+        examCycleStack.layoutIfNeeded()
     }
 
     // MARK: - Tutors sheet

@@ -49,6 +49,17 @@ struct ProfileInfoM: Codable {
     /// (Vanessa is currently the only user with `is_tutor=True`). Used
     /// by Settings to decide whether to show the count editor.
     let isEmailZoom: Bool
+    /// 2026-12-09 — the server-side copy of the Settings screen's
+    /// "Exam location" (e.g. "NextGen", "MPRE", "California"). The
+    /// backend auto-syncs the NextGen cohort flag from it, so the
+    /// Scoreboard can tell a NextGen student from a legacy MBE student
+    /// without asking the user to fill in any legacy profile field.
+    let examLocation: String?
+    /// 2026-12-09 — the DERIVED NextGen cohort flag. True when the
+    /// exam location is "NextGen" OR the backend's own `is_nextgen`
+    /// flag is set. Defaults to false so an older backend (which sends
+    /// neither field) still decodes cleanly.
+    let isNextgen: Bool
     let currentMixedMbeSection: Int?
     let currentDraftingSectionId: Int?
     let currentCounselingSectionId: Int?
@@ -83,6 +94,8 @@ struct ProfileInfoM: Codable {
         case mptCount = "mpt_count"
         case isTutor = "is_tutor"
         case isEmailZoom = "is_email_zoom"
+        case examLocation = "exam_location"
+        case isNextgen = "is_nextgen"
         case currentMixedMbeSection = "current_mixed_mbe_section"
         case currentDraftingSectionId = "current_drafting_section"
         case currentCounselingSectionId = "current_counseling_section"
@@ -125,7 +138,11 @@ struct ProfileInfoM: Codable {
         essayCount  = (try c.decodeIfPresent(Int.self,     forKey: .essayCount))  ?? 0
         mptCount    = (try c.decodeIfPresent(Int.self,     forKey: .mptCount))    ?? 0
         isTutor     = (try c.decodeIfPresent(Bool.self,    forKey: .isTutor))     ?? false
-        isEmailZoom = (try c.decodeIfPresent(Bool.self,    forKey: .isEmailZoom)) ?? false
+        isEmailZoom = (try c.decodeIfPresent(Bool.self, forKey: .isEmailZoom)) ?? false
+        // 2026-12-09: both default safely so an older backend that
+        // sends neither field still decodes.
+        examLocation = try c.decodeIfPresent(String.self, forKey: .examLocation)
+        isNextgen    = (try c.decodeIfPresent(Bool.self, forKey: .isNextgen)) ?? false
         currentMixedMbeSection       = try c.decodeIfPresent(Int.self, forKey: .currentMixedMbeSection)
         currentDraftingSectionId     = try c.decodeIfPresent(Int.self, forKey: .currentDraftingSectionId)
         currentCounselingSectionId   = try c.decodeIfPresent(Int.self, forKey: .currentCounselingSectionId)
@@ -158,6 +175,8 @@ struct ProfileInfoM: Codable {
          mptCount: Int = 0,
          isTutor: Bool = false,
          isEmailZoom: Bool = false,
+         examLocation: String? = nil,
+         isNextgen: Bool = false,
          currentMixedMbeSection: Int? = nil,
          currentDraftingSectionId: Int? = nil,
          currentCounselingSectionId: Int? = nil,
@@ -186,6 +205,8 @@ struct ProfileInfoM: Codable {
         self.mptCount = mptCount
         self.isTutor = isTutor
         self.isEmailZoom = isEmailZoom
+        self.examLocation = examLocation
+        self.isNextgen = isNextgen
         self.currentMixedMbeSection = currentMixedMbeSection
         self.currentDraftingSectionId = currentDraftingSectionId
         self.currentCounselingSectionId = currentCounselingSectionId
