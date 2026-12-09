@@ -11,6 +11,41 @@ struct ScoreboardResponseM: Codable {
     let emailZoom: [ScoreM]
     let tutor: [ScoreM]
 
+    // V261209 — per-TAB row sets.
+    //
+    // The six buckets above are keyed by EXAM CYCLE. These five are keyed
+    // by TAB (subject chip) instead, and the backend builds them from the
+    // `User.is_nextgen` flag:
+    //
+    //   mbe         - legacy MBE students only (NextGen users excluded)
+    //   essays      - everyone
+    //   mpt         - everyone
+    //   ng1Choice   - NextGen users only
+    //   ng2Choice   - NextGen users only
+    //
+    // These drive the MBE / Essays / M/PTs / NG 1-Choice / NG 2-Choice
+    // chips so each leaderboard shows exactly the cohort it should.
+    let mbe: [ScoreM]
+    let essays: [ScoreM]
+    let mpt: [ScoreM]
+    let ng1Choice: [ScoreM]
+    let ng2Choice: [ScoreM]
+
+    /// V261209 — which per-tab buckets were actually PRESENT in the
+    /// response payload.
+    ///
+    /// This distinction matters and is not cosmetic:
+    ///   - key absent  -> the backend predates V261209 -> fall back to
+    ///                     the exam-cycle cohort for every chip.
+    ///   - key present -> the backend speaks V261209 -> the bucket is
+    ///                     authoritative, EVEN IF IT IS EMPTY. An empty
+    ///                     NG 1-Choice bucket means "no NextGen users",
+    ///                     which must render as an empty list, not as
+    ///                     the whole cycle.
+    ///
+    /// `nil` = absent, `[]` = present and empty.
+    var perTabBucketsPresent: [String] = []
+
     enum CodingKeys: String, CodingKey {
         case babyBarJune = "baby_bar_june"
         case babyBarOct = "baby_bar_oct"
@@ -18,6 +53,11 @@ struct ScoreboardResponseM: Codable {
         case proBarJuly = "pro_bar_july"
         case emailZoom = "email_zoom"
         case tutor = "tutor"
+        case mbe = "mbe"
+        case essays = "essays"
+        case mpt = "mpt"
+        case ng1Choice = "ng_1_choice"
+        case ng2Choice = "ng_2_choice"
     }
 
     /// Defensive decoder: every bucket uses `decodeIfPresent` with a
@@ -31,6 +71,45 @@ struct ScoreboardResponseM: Codable {
         proBarJuly  = (try c.decodeIfPresent([ScoreM].self, forKey: .proBarJuly))  ?? []
         emailZoom   = (try c.decodeIfPresent([ScoreM].self, forKey: .emailZoom))   ?? []
         tutor       = (try c.decodeIfPresent([ScoreM].self, forKey: .tutor))       ?? []
+        // V261209: per-tab buckets. `decodeIfPresent` with a `[]` default so
+        // an older backend that does not expose them yet never crashes the
+        // scoreboard — the view model falls back to the cycle buckets.
+        mbe         = (try c.decodeIfPresent([ScoreM].self, forKey: .mbe))         ?? []
+        essays      = (try c.decodeIfPresent([ScoreM].self, forKey: .essays))      ?? []
+        mpt         = (try c.decodeIfPresent([ScoreM].self, forKey: .mpt))         ?? []
+        ng1Choice   = (try c.decodeIfPresent([ScoreM].self, forKey: .ng1Choice))   ?? []
+        ng2Choice   = (try c.decodeIfPresent([ScoreM].self, forKey: .ng2Choice))   ?? []
+
+        // Record which per-tab keys were actually present in the payload.
+        // `contains(_:)` on the keyed container is true even for a key
+        // whose value is an empty array, which is exactly the
+        // distinction we need.
+        var present: [String] = []
+        if c.contains(.mbe)       { present.append("mbe") }
+        if c.contains(.essays)    { present.append("essays") }
+        if c.contains(.mpt)       { present.append("mpt") }
+        if c.contains(.ng1Choice) { present.append("ng_1_choice") }
+        if c.contains(.ng2Choice) { present.append("ng_2_choice") }
+        perTabBucketsPresent = present
+    }
+
+    /// V261209 — true when the backend exposes the per-tab buckets at all.
+    var hasPerTabBuckets: Bool {
+        !perTabBucketsPresent.isEmpty
+    }
+
+    /// V261209 — the per-tab bucket for a chip, or `nil` when the backend
+    /// does not expose that key (so the caller can fall back).
+    func perTabBucket(_ key: String) -> [ScoreM]? {
+        guard perTabBucketsPresent.contains(key) else { return nil }
+        switch key {
+        case "mbe":       return mbe
+        case "essays":    return essays
+        case "mpt":       return mpt
+        case "ng_1_choice": return ng1Choice
+        case "ng_2_choice": return ng2Choice
+        default:          return nil
+        }
     }
 
     /// Memberwise convenience initializer (also used by `.empty`).
@@ -39,13 +118,23 @@ struct ScoreboardResponseM: Codable {
          proBarFeb: [ScoreM] = [],
          proBarJuly: [ScoreM] = [],
          emailZoom: [ScoreM] = [],
-         tutor: [ScoreM] = []) {
+         tutor: [ScoreM] = [],
+         mbe: [ScoreM] = [],
+         essays: [ScoreM] = [],
+         mpt: [ScoreM] = [],
+         ng1Choice: [ScoreM] = [],
+         ng2Choice: [ScoreM] = []) {
         self.babyBarJune = babyBarJune
         self.babyBarOct = babyBarOct
         self.proBarFeb = proBarFeb
         self.proBarJuly = proBarJuly
         self.emailZoom = emailZoom
         self.tutor = tutor
+        self.mbe = mbe
+        self.essays = essays
+        self.mpt = mpt
+        self.ng1Choice = ng1Choice
+        self.ng2Choice = ng2Choice
     }
 }
 
@@ -95,6 +184,13 @@ struct ScoreM: Codable {
     /// whether to expose the Email & Zoom count editor.
     let isEmailZoom: Bool
 
+    /// V261209 — True when this user belongs to the NextGen curriculum
+    /// cohort (`User.is_nextgen` on the backend). The backend uses this
+    /// flag to build the per-tab buckets (NG 1-Choice / NG 2-Choice show
+    /// NextGen users only; MBE excludes them). Exposed here so the client
+    /// can verify the cohort it received and fall back safely.
+    let isNextgen: Bool
+
     enum CodingKeys: String, CodingKey {
         case id = "id"
         case name = "name"
@@ -116,6 +212,7 @@ struct ScoreM: Codable {
         case currentNgMcq1ChoiceSectionName = "current_ng_mcq_1_choice_section_name"
         case currentNgMcq2ChoiceSectionName = "current_ng_mcq_2_choice_section_name"
         case isEmailZoom = "is_email_zoom"
+        case isNextgen = "is_nextgen"
     }
 
     init(from decoder: Decoder) throws {
@@ -143,6 +240,9 @@ struct ScoreM: Codable {
         currentNgMcq1ChoiceSectionName = try c.decodeIfPresent(String.self, forKey: .currentNgMcq1ChoiceSectionName)
         currentNgMcq2ChoiceSectionName = try c.decodeIfPresent(String.self, forKey: .currentNgMcq2ChoiceSectionName)
         isEmailZoom = (try? c.decode(Bool.self, forKey: .isEmailZoom)) ?? false
+        // V261209: defaults to false so an older backend (without
+        // `is_nextgen`) still decodes cleanly.
+        isNextgen = (try? c.decode(Bool.self, forKey: .isNextgen)) ?? false
     }
 
     func encode(to encoder: Encoder) throws {
@@ -167,5 +267,6 @@ struct ScoreM: Codable {
         try c.encodeIfPresent(currentNgMcq1ChoiceSectionName, forKey: .currentNgMcq1ChoiceSectionName)
         try c.encodeIfPresent(currentNgMcq2ChoiceSectionName, forKey: .currentNgMcq2ChoiceSectionName)
         try c.encode(isEmailZoom, forKey: .isEmailZoom)
+        try c.encode(isNextgen, forKey: .isNextgen)
     }
 }

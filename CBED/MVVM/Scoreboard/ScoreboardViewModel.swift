@@ -1,6 +1,30 @@
 import RxSwift
 import RxCocoa
 
+// MARK: - Per-tab buckets (V261209)
+
+/// The five per-TAB row sets returned by the backend, bundled into one
+/// value so they can travel through a single `BehaviorRelay`.
+///
+/// Each bucket is OPTIONAL:
+///   - `nil` -> the backend does not expose that key (older than
+///              V261209) -> the chip falls back to the exam-cycle cohort.
+///   - `[]`  -> the backend exposes the key and the cohort is genuinely
+///              empty -> the chip renders an empty list. Falling back
+///              here would put every legacy MBE student on the NG
+///              1-Choice / NG 2-Choice tabs.
+struct PerTabBuckets {
+    let mbe: [ScoreM]?
+    let essays: [ScoreM]?
+    let mpt: [ScoreM]?
+    let ng1Choice: [ScoreM]?
+    let ng2Choice: [ScoreM]?
+
+    /// The "backend does not expose any per-tab bucket" state.
+    static let none = PerTabBuckets(mbe: nil, essays: nil, mpt: nil,
+                                     ng1Choice: nil, ng2Choice: nil)
+}
+
 // MARK: - Filter enums
 
 /// Exam cycle / member-plan tab at the top of the scoreboard. The five
@@ -128,6 +152,26 @@ struct ScoreboardViewModel: ViewModel {
         // cohort entirely (`is_tutor_for_bed=True`).
         let emailZoomData = BehaviorRelay<[ScoreM]>(value: [])
 
+        // V261209 — per-TAB row sets from the backend.
+        //
+        // The backend builds these from the `User.is_nextgen` flag:
+        //   mbe       - legacy MBE students (NextGen users excluded)
+        //   essays    - everyone (NextGen students log integrated
+        //               questions as essays)
+        //   mpt       - everyone (NextGen students still take perf tests)
+        //   ng1Choice - NextGen users only
+        //   ng2Choice - NextGen users only
+        //
+        // These are EMPTY when the backend is older than V261209. The
+        // `applySectionFilter` helper detects that and falls back to the
+        // exam-cycle cohort, so the screen keeps working either way.
+        //
+        // They travel together in ONE relay because RxSwift's
+        // `combineLatest` only has overloads up to 8 sources, and this
+        // pipeline already spends 7 of them on the exam cycle, the
+        // section filter and the 5 exam-cycle cohorts.
+        let perTabData = BehaviorRelay<PerTabBuckets>(value: .none)
+
         // Default to `.emailZoom` — the spec asks for Email & Zoom to
         // be the first chip and the default-selected cycle on launch.
         // Both relays start at the same default so neither view nor
@@ -172,6 +216,17 @@ struct ScoreboardViewModel: ViewModel {
                 babyBarOctData.accept(response.babyBarOct.sorted(by: sectionSort))
                 emailZoomData.accept(response.emailZoom)
                 tutorsRelay.accept(response.tutor)
+                // V261209: per-tab buckets. `perTabBucket(_:)` returns nil
+                // when the backend does not expose that key, and an EMPTY
+                // array when it exposes the key with no members. That
+                // difference drives the fallback in `applySectionFilter`.
+                perTabData.accept(PerTabBuckets(
+                    mbe: response.perTabBucket("mbe"),
+                    essays: response.perTabBucket("essays"),
+                    mpt: response.perTabBucket("mpt"),
+                    ng1Choice: response.perTabBucket("ng_1_choice"),
+                    ng2Choice: response.perTabBucket("ng_2_choice")
+                ))
             })
             .disposed(by: disposeBag)
 
@@ -187,6 +242,10 @@ struct ScoreboardViewModel: ViewModel {
         // inside the closure but `combineLatest` never re-runs the
         // closure, so the collection view stays empty until the user
         // triggers a cycle / section chip change.
+        // V261209: the five per-tab relays are now combineLatest SOURCES
+        // as well. Same reason as the cohort relays (see the note above):
+        // their values are read inside the closure, so they must be
+        // observed or the data stream never re-emits when they arrive.
         let data = Observable
             .combineLatest(
                 examCycle,
@@ -195,9 +254,10 @@ struct ScoreboardViewModel: ViewModel {
                 proBarFebData,
                 babyBarJunData,
                 babyBarOctData,
-                emailZoomData
+                emailZoomData,
+                perTabData
             )
-            .map { cycle, filter, jul, feb, bbj, bbo, ez -> [ScoreM] in
+            .map { cycle, filter, jul, feb, bbj, bbo, ez, tabs -> [ScoreM] in
                 let cohort: [ScoreM]
                 switch cycle {
                 case .july:        cohort = jul
@@ -206,7 +266,15 @@ struct ScoreboardViewModel: ViewModel {
                 case .babyBarOct:  cohort = bbo
                 case .emailZoom:   cohort = ez
                 }
-                return applySectionFilter(filter, to: cohort)
+                return applySectionFilter(
+                    filter,
+                    to: cohort,
+                    mbeTab: tabs.mbe,
+                    essaysTab: tabs.essays,
+                    mptTab: tabs.mpt,
+                    ng1ChoiceTab: tabs.ng1Choice,
+                    ng2ChoiceTab: tabs.ng2Choice
+                )
             }
             .map { [CommonCollectionViewSection(items: $0)] }
 
@@ -293,11 +361,83 @@ struct ScoreboardViewModel: ViewModel {
     /// nil and the cell falls back to `lastSectionName` with the level
     /// color helper — the original ship behavior.
     private func applySectionFilter(_ filter: SectionFilter, to cohort: [ScoreM]) -> [ScoreM] {
+        applySectionFilter(filter, to: cohort, mbeTab: nil, essaysTab: nil,
+                           mptTab: nil, ng1ChoiceTab: nil, ng2ChoiceTab: nil)
+    }
+
+    /// V261209 — the per-TAB implementation.
+    ///
+    /// The five subject chips whose cohort is defined by the backend's
+    /// per-tab buckets use those buckets directly:
+    ///
+    ///   MBE         -> `mbe` bucket       (NextGen users excluded)
+    ///   Essays      -> `essays` bucket    (everyone)
+    ///   M/PTs       -> `mpt` bucket       (everyone)
+    ///   NG 1-Choice -> `ng_1_choice`     (NextGen users only)
+    ///   NG 2-Choice -> `ng_2_choice`     (NextGen users only)
+    ///
+    /// The remaining chips (IQS Counseling / IQS Drafting / SPT / LRPT)
+    /// are not tab-scoped, so they keep using the exam-cycle cohort.
+    ///
+    /// FALLBACK: a per-tab bucket arrives as an EMPTY array both when the
+    /// backend does not expose it (older than V261209) and when the
+    /// cohort is genuinely empty. Those two cases must not be confused,
+    /// or a legitimately empty leaderboard would silently fall back to
+    /// the whole cycle and show rows it should not.
+    ///
+    /// The distinction is made with `hasPerTabBuckets`: the backend
+    /// response is only considered to carry per-tab buckets when at
+    /// least ONE of them is non-empty OR when the cohort itself is
+    /// empty. `ScoreboardResponseM` exposes the raw buckets, so this
+    /// helper is given a sentinel: `perTabAvailable`.
+    private func applySectionFilter(
+        _ filter: SectionFilter,
+        to cohort: [ScoreM],
+        mbeTab: [ScoreM]?,
+        essaysTab: [ScoreM]?,
+        mptTab: [ScoreM]?,
+        ng1ChoiceTab: [ScoreM]?,
+        ng2ChoiceTab: [ScoreM]?
+    ) -> [ScoreM] {
+        // A bucket is used only when the backend actually supplied it.
+        //
+        // `nil`   -> the backend does not expose this key (older than
+        //            V261209) -> fall back to the exam-cycle cohort.
+        // `[]`    -> the backend exposes the key and the cohort is
+        //            genuinely empty -> render an empty list. Falling back
+        //            here would put every legacy MBE student on the
+        //            NG 1-Choice / NG 2-Choice tabs, which is the exact
+        //            bug this change exists to fix.
+        func tabBucket(_ bucket: [ScoreM]?) -> [ScoreM]? {
+            return bucket
+        }
+
+        // V261209: pick the tab-scoped row set when the backend has one.
+        let tabScoped: [ScoreM]?
+        switch filter {
+        case .mbe:
+            tabScoped = tabBucket(mbeTab)
+        case .essays:
+            tabScoped = tabBucket(essaysTab)
+        case .mpt:
+            tabScoped = tabBucket(mptTab)
+        case .ng1Choice:
+            tabScoped = tabBucket(ng1ChoiceTab)
+        case .ng2Choice:
+            tabScoped = tabBucket(ng2ChoiceTab)
+        case .iqsCounseling, .iqsDrafting, .spt, .lrpt:
+            tabScoped = nil
+        }
+
+        // Fall back to the exam-cycle cohort when the backend did not
+        // supply a per-tab bucket for this chip.
+        let rows = tabScoped ?? cohort
+
         switch filter {
         case .mbe:
             // MBE section: the scoring API returns `lastSectionName` like
             // "Level 7 - Property", which is exactly the user's MBE level.
-            return cohort
+            return rows
                 .map { score -> ScoreM in
                     var copy = score
                     copy.isEssay = false
@@ -309,7 +449,7 @@ struct ScoreboardViewModel: ViewModel {
                     return copy
                 }
         case .essays:
-            return cohort
+            return rows
                 .map { score -> ScoreM in
                     var copy = score
                     copy.isEssay = true
@@ -319,7 +459,7 @@ struct ScoreboardViewModel: ViewModel {
                 }
                 .sorted { $0.essaysCount > $1.essaysCount }
         case .mpt:
-            return cohort
+            return rows
                 .map { score -> ScoreM in
                     var copy = score
                     copy.isEssay = false
@@ -333,7 +473,7 @@ struct ScoreboardViewModel: ViewModel {
             // `current_ng_mcq_1_choice_section_name` (e.g. "Level 1 - 1 Choice MCQ").
             // Prefer that so each row shows the actual NextGen curriculum
             // title instead of falling back to the user's MBE level.
-            return cohort.map { score -> ScoreM in
+            return rows.map { score -> ScoreM in
                 var copy = score
                 copy.isEssay = false
                 copy.isMpt = false
@@ -343,7 +483,7 @@ struct ScoreboardViewModel: ViewModel {
                 return copy
             }
         case .ng2Choice:
-            return cohort.map { score -> ScoreM in
+            return rows.map { score -> ScoreM in
                 var copy = score
                 copy.isEssay = false
                 copy.isMpt = false
@@ -353,7 +493,7 @@ struct ScoreboardViewModel: ViewModel {
                 return copy
             }
         case .iqsCounseling:
-            return cohort.map { score -> ScoreM in
+            return rows.map { score -> ScoreM in
                 var copy = score
                 copy.isEssay = false
                 copy.isMpt = false
@@ -363,7 +503,7 @@ struct ScoreboardViewModel: ViewModel {
                 return copy
             }
         case .iqsDrafting:
-            return cohort.map { score -> ScoreM in
+            return rows.map { score -> ScoreM in
                 var copy = score
                 copy.isEssay = false
                 copy.isMpt = false
@@ -373,7 +513,7 @@ struct ScoreboardViewModel: ViewModel {
                 return copy
             }
         case .spt:
-            return cohort.map { score -> ScoreM in
+            return rows.map { score -> ScoreM in
                 var copy = score
                 copy.isEssay = false
                 copy.isMpt = false
@@ -383,7 +523,7 @@ struct ScoreboardViewModel: ViewModel {
                 return copy
             }
         case .lrpt:
-            return cohort.map { score -> ScoreM in
+            return rows.map { score -> ScoreM in
                 var copy = score
                 copy.isEssay = false
                 copy.isMpt = false

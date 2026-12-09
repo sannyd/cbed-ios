@@ -158,16 +158,16 @@ final class SettingViewController: UIViewController {
         configureVersionLabel()
     }
 
-    /// V261206 — renders the app version + build number into the Settings
-    /// version row, e.g. "Version 261206 (1)".
+    /// V261209 — renders the app version + build number into the Settings
+    /// version row, e.g. "Version 261209 (1)".
     ///
     /// Read dynamically from `Bundle.main.infoDictionary` so the displayed
     /// value can never drift from the shipped binary. The fallback literals
-    /// match the V261206 release (marketing 261206, build 1) and are
+    /// match the V261209 release (marketing 261209, build 1) and are
     /// only used if the bundle keys are somehow absent.
     private func configureVersionLabel() {
         let info = Bundle.main.infoDictionary
-        let appVersion = info?["CFBundleShortVersionString"] as? String ?? "261206"
+        let appVersion = info?["CFBundleShortVersionString"] as? String ?? "261209"
         let buildVersion = info?["CFBundleVersion"] as? String ?? "1"
         labelVersion.text = "Version \(appVersion) (\(buildVersion))"
     }
