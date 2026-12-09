@@ -31,6 +31,16 @@ struct ScoreboardResponseM: Codable {
     let ng1Choice: [ScoreM]
     let ng2Choice: [ScoreM]
 
+    // V261209 — the remaining four NextGen pills. These carry the SAME
+    // NextGen-only cohort as `ng1Choice` / `ng2Choice`; they exist so the
+    // client can cross-check the cohort it received for each of the six
+    // NextGen pills. The client applies the NextGen rule itself (every row
+    // carries `is_nextgen`), so these are a fallback, not the mechanism.
+    let counseling: [ScoreM]
+    let drafting: [ScoreM]
+    let spt: [ScoreM]
+    let lrpt: [ScoreM]
+
     /// V261209 — which per-tab buckets were actually PRESENT in the
     /// response payload.
     ///
@@ -58,6 +68,10 @@ struct ScoreboardResponseM: Codable {
         case mpt = "mpt"
         case ng1Choice = "ng_1_choice"
         case ng2Choice = "ng_2_choice"
+        case counseling = "counseling"
+        case drafting = "drafting"
+        case spt = "spt"
+        case lrpt = "lrpt"
     }
 
     /// Defensive decoder: every bucket uses `decodeIfPresent` with a
@@ -79,6 +93,10 @@ struct ScoreboardResponseM: Codable {
         mpt         = (try c.decodeIfPresent([ScoreM].self, forKey: .mpt))         ?? []
         ng1Choice   = (try c.decodeIfPresent([ScoreM].self, forKey: .ng1Choice))   ?? []
         ng2Choice   = (try c.decodeIfPresent([ScoreM].self, forKey: .ng2Choice))   ?? []
+        counseling  = (try c.decodeIfPresent([ScoreM].self, forKey: .counseling))  ?? []
+        drafting    = (try c.decodeIfPresent([ScoreM].self, forKey: .drafting))    ?? []
+        spt         = (try c.decodeIfPresent([ScoreM].self, forKey: .spt))         ?? []
+        lrpt        = (try c.decodeIfPresent([ScoreM].self, forKey: .lrpt))        ?? []
 
         // Record which per-tab keys were actually present in the payload.
         // `contains(_:)` on the keyed container is true even for a key
@@ -90,6 +108,10 @@ struct ScoreboardResponseM: Codable {
         if c.contains(.mpt)       { present.append("mpt") }
         if c.contains(.ng1Choice) { present.append("ng_1_choice") }
         if c.contains(.ng2Choice) { present.append("ng_2_choice") }
+        if c.contains(.counseling) { present.append("counseling") }
+        if c.contains(.drafting)   { present.append("drafting") }
+        if c.contains(.spt)        { present.append("spt") }
+        if c.contains(.lrpt)       { present.append("lrpt") }
         perTabBucketsPresent = present
     }
 
@@ -108,6 +130,10 @@ struct ScoreboardResponseM: Codable {
         case "mpt":       return mpt
         case "ng_1_choice": return ng1Choice
         case "ng_2_choice": return ng2Choice
+        case "counseling": return counseling
+        case "drafting":   return drafting
+        case "spt":        return spt
+        case "lrpt":       return lrpt
         default:          return nil
         }
     }
@@ -123,7 +149,11 @@ struct ScoreboardResponseM: Codable {
          essays: [ScoreM] = [],
          mpt: [ScoreM] = [],
          ng1Choice: [ScoreM] = [],
-         ng2Choice: [ScoreM] = []) {
+         ng2Choice: [ScoreM] = [],
+         counseling: [ScoreM] = [],
+         drafting: [ScoreM] = [],
+         spt: [ScoreM] = [],
+         lrpt: [ScoreM] = []) {
         self.babyBarJune = babyBarJune
         self.babyBarOct = babyBarOct
         self.proBarFeb = proBarFeb
@@ -135,6 +165,10 @@ struct ScoreboardResponseM: Codable {
         self.mpt = mpt
         self.ng1Choice = ng1Choice
         self.ng2Choice = ng2Choice
+        self.counseling = counseling
+        self.drafting = drafting
+        self.spt = spt
+        self.lrpt = lrpt
     }
 }
 

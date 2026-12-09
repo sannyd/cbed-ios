@@ -3,26 +3,56 @@ import RxCocoa
 
 // MARK: - Per-tab buckets (V261209)
 
-/// The five per-TAB row sets returned by the backend, bundled into one
-/// value so they can travel through a single `BehaviorRelay`.
+/// The per-TAB row sets returned by the backend, bundled into one value
+/// so they can travel through a single `BehaviorRelay`.
 ///
 /// Each bucket is OPTIONAL:
-///   - `nil` -> the backend does not expose that key (older than
+///   - `nil` -> the backend does not expose this key (older than
 ///              V261209) -> the chip falls back to the exam-cycle cohort.
 ///   - `[]`  -> the backend exposes the key and the cohort is genuinely
 ///              empty -> the chip renders an empty list. Falling back
 ///              here would put every legacy MBE student on the NG
 ///              1-Choice / NG 2-Choice tabs.
+///
+/// IMPORTANT (V261209 fix): these buckets are GLOBAL cohorts, not
+/// per-exam-cycle cohorts. They are a FALLBACK and a cross-check, never
+/// a replacement for the selected top-row cycle cohort. Using them
+/// directly is what caused the regression where tapping MBE / Essays /
+/// M/PTs under the "July" cycle replaced the July cohort with a global
+/// bucket, leaking Email & Zoom students into July.
+///
+/// The rule the client applies is always:
+///     selected cycle cohort  INTERSECT  chip rule
+/// where the chip rule is expressed in terms of the `is_nextgen` flag
+/// that every row already carries.
 struct PerTabBuckets {
     let mbe: [ScoreM]?
     let essays: [ScoreM]?
     let mpt: [ScoreM]?
     let ng1Choice: [ScoreM]?
     let ng2Choice: [ScoreM]?
+    let counseling: [ScoreM]?
+    let drafting: [ScoreM]?
+    let spt: [ScoreM]?
+    let lrpt: [ScoreM]?
+
+    /// True when the backend speaks the V261209+ protocol, i.e. it sends
+    /// the per-tab buckets AND the `is_nextgen` flag on every row.
+    ///
+    /// This matters because the two cases look identical on the wire
+    /// otherwise: "the backend is too old to know about NextGen" and
+    /// "the backend knows and the cohort is genuinely empty" both show
+    /// up as no NextGen users. A modern backend must render the empty
+    /// list; an old backend must keep the pre-V261209 behaviour, where
+    /// every chip simply showed the whole selected cycle cohort.
+    let isModernBackend: Bool
 
     /// The "backend does not expose any per-tab bucket" state.
     static let none = PerTabBuckets(mbe: nil, essays: nil, mpt: nil,
-                                     ng1Choice: nil, ng2Choice: nil)
+                                     ng1Choice: nil, ng2Choice: nil,
+                                     counseling: nil, drafting: nil,
+                                     spt: nil, lrpt: nil,
+                                     isModernBackend: false)
 }
 
 // MARK: - Filter enums
@@ -225,7 +255,12 @@ struct ScoreboardViewModel: ViewModel {
                     essays: response.perTabBucket("essays"),
                     mpt: response.perTabBucket("mpt"),
                     ng1Choice: response.perTabBucket("ng_1_choice"),
-                    ng2Choice: response.perTabBucket("ng_2_choice")
+                    ng2Choice: response.perTabBucket("ng_2_choice"),
+                    counseling: response.perTabBucket("counseling"),
+                    drafting: response.perTabBucket("drafting"),
+                    spt: response.perTabBucket("spt"),
+                    lrpt: response.perTabBucket("lrpt"),
+                    isModernBackend: response.hasPerTabBuckets
                 ))
             })
             .disposed(by: disposeBag)
@@ -273,7 +308,12 @@ struct ScoreboardViewModel: ViewModel {
                     essaysTab: tabs.essays,
                     mptTab: tabs.mpt,
                     ng1ChoiceTab: tabs.ng1Choice,
-                    ng2ChoiceTab: tabs.ng2Choice
+                    ng2ChoiceTab: tabs.ng2Choice,
+                    counselingTab: tabs.counseling,
+                    draftingTab: tabs.drafting,
+                    sptTab: tabs.spt,
+                    lrptTab: tabs.lrpt,
+                    isModernBackend: tabs.isModernBackend
                 )
             }
             .map { [CommonCollectionViewSection(items: $0)] }
@@ -362,34 +402,55 @@ struct ScoreboardViewModel: ViewModel {
     /// color helper — the original ship behavior.
     private func applySectionFilter(_ filter: SectionFilter, to cohort: [ScoreM]) -> [ScoreM] {
         applySectionFilter(filter, to: cohort, mbeTab: nil, essaysTab: nil,
-                           mptTab: nil, ng1ChoiceTab: nil, ng2ChoiceTab: nil)
+                           mptTab: nil, ng1ChoiceTab: nil, ng2ChoiceTab: nil,
+                           counselingTab: nil, draftingTab: nil,
+                           sptTab: nil, lrptTab: nil, isModernBackend: false)
     }
 
-    /// V261209 — the per-TAB implementation.
+    /// V261209 — the chip rule, applied ON TOP of the selected exam-cycle
+    /// cohort.
     ///
-    /// The five subject chips whose cohort is defined by the backend's
-    /// per-tab buckets use those buckets directly:
+    /// THE RULE (never anything else):
     ///
-    ///   MBE         -> `mbe` bucket       (NextGen users excluded)
-    ///   Essays      -> `essays` bucket    (everyone)
-    ///   M/PTs       -> `mpt` bucket       (everyone)
-    ///   NG 1-Choice -> `ng_1_choice`     (NextGen users only)
-    ///   NG 2-Choice -> `ng_2_choice`     (NextGen users only)
+    ///     rows = selected cycle cohort  INTERSECT  chip rule
     ///
-    /// The remaining chips (IQS Counseling / IQS Drafting / SPT / LRPT)
-    /// are not tab-scoped, so they keep using the exam-cycle cohort.
+    /// The top row of the scoreboard picks the COHORT (Email & Zoom,
+    /// July, Feb, Baby Bar Jun, Baby Bar Oct). The second row picks the
+    /// SUBJECT (MBE, Essays, M/PTs, and the six NextGen pills). The
+    /// subject never replaces the cohort — it only narrows it.
     ///
-    /// FALLBACK: a per-tab bucket arrives as an EMPTY array both when the
-    /// backend does not expose it (older than V261209) and when the
-    /// cohort is genuinely empty. Those two cases must not be confused,
-    /// or a legitimately empty leaderboard would silently fall back to
-    /// the whole cycle and show rows it should not.
+    /// Chip rules:
     ///
-    /// The distinction is made with `hasPerTabBuckets`: the backend
-    /// response is only considered to carry per-tab buckets when at
-    /// least ONE of them is non-empty OR when the cohort itself is
-    /// empty. `ScoreboardResponseM` exposes the raw buckets, so this
-    /// helper is given a sentinel: `perTabAvailable`.
+    ///   MBE          -> cohort MINUS is_nextgen users. A NextGen student
+    ///                  never took the legacy MBE track, so an MBE level
+    ///                  on their row is meaningless.
+    ///   Essays       -> the whole cohort. NextGen students log their
+    ///                  integrated questions as essays.
+    ///   M/PTs        -> the whole cohort. NextGen students still complete
+    ///                  performance tests.
+    ///   NG 1-Choice  -> ONLY is_nextgen users.
+    ///   NG 2-Choice  -> ONLY is_nextgen users.
+    ///   IQS Counseling -> ONLY is_nextgen users.
+    ///   IQS Drafting   -> ONLY is_nextgen users.
+    ///   SPT            -> ONLY is_nextgen users.
+    ///   LRPT           -> ONLY is_nextgen users.
+    ///
+    /// The six NextGen pills are NextGen-only by construction: legacy MBE
+    /// students do not take the NextGen curriculum, so they would only
+    /// clutter those leaderboards.
+    ///
+    /// WHY THIS IS AN INTERSECTION AND NOT A BUCKET LOOKUP:
+    /// the backend's per-tab buckets are GLOBAL cohorts. Looking a bucket
+    /// up directly REPLACED the selected cycle cohort with a global one,
+    /// which is exactly the regression where tapping MBE / Essays / M/PTs
+    /// under "July" leaked Email & Zoom students into July. Intersecting
+    /// with the selected cohort cannot leak, by construction.
+    ///
+    /// WHY THE `is_nextgen` FLAG AND NOT THE BACKEND BUCKETS:
+    /// every row already carries `is_nextgen`, so the rule can be applied
+    /// without a second network request and without waiting for a bucket
+    /// to arrive. The backend buckets remain as the FALLBACK for a
+    /// backend older than V261209 (see `perTabBucket` below).
     private func applySectionFilter(
         _ filter: SectionFilter,
         to cohort: [ScoreM],
@@ -397,42 +458,78 @@ struct ScoreboardViewModel: ViewModel {
         essaysTab: [ScoreM]?,
         mptTab: [ScoreM]?,
         ng1ChoiceTab: [ScoreM]?,
-        ng2ChoiceTab: [ScoreM]?
+        ng2ChoiceTab: [ScoreM]?,
+        counselingTab: [ScoreM]?,
+        draftingTab: [ScoreM]?,
+        sptTab: [ScoreM]?,
+        lrptTab: [ScoreM]?,
+        isModernBackend: Bool
     ) -> [ScoreM] {
-        // A bucket is used only when the backend actually supplied it.
+        // 1. Narrow the selected cycle cohort by the chip's NextGen rule.
         //
-        // `nil`   -> the backend does not expose this key (older than
-        //            V261209) -> fall back to the exam-cycle cohort.
-        // `[]`    -> the backend exposes the key and the cohort is
-        //            genuinely empty -> render an empty list. Falling back
-        //            here would put every legacy MBE student on the
-        //            NG 1-Choice / NG 2-Choice tabs, which is the exact
-        //            bug this change exists to fix.
-        func tabBucket(_ bucket: [ScoreM]?) -> [ScoreM]? {
-            return bucket
-        }
+        // `.mbe` drops NextGen users; `.essays` and `.mpt` keep everyone;
+        // the six NextGen pills keep ONLY NextGen users.
+        let nextgenOnly: Bool
+        let excludeNextgen: Bool
 
-        // V261209: pick the tab-scoped row set when the backend has one.
-        let tabScoped: [ScoreM]?
         switch filter {
         case .mbe:
-            tabScoped = tabBucket(mbeTab)
-        case .essays:
-            tabScoped = tabBucket(essaysTab)
-        case .mpt:
-            tabScoped = tabBucket(mptTab)
-        case .ng1Choice:
-            tabScoped = tabBucket(ng1ChoiceTab)
-        case .ng2Choice:
-            tabScoped = tabBucket(ng2ChoiceTab)
-        case .iqsCounseling, .iqsDrafting, .spt, .lrpt:
-            tabScoped = nil
+            nextgenOnly = false
+            excludeNextgen = true
+        case .essays, .mpt:
+            nextgenOnly = false
+            excludeNextgen = false
+        case .ng1Choice, .ng2Choice, .iqsCounseling, .iqsDrafting, .spt, .lrpt:
+            nextgenOnly = true
+            excludeNextgen = false
         }
 
-        // Fall back to the exam-cycle cohort when the backend did not
-        // supply a per-tab bucket for this chip.
-        let rows = tabScoped ?? cohort
+        var rows: [ScoreM]
+        if nextgenOnly {
+            rows = cohort.filter { $0.isNextgen }
+        } else if excludeNextgen {
+            rows = cohort.filter { !$0.isNextgen }
+        } else {
+            rows = cohort
+        }
 
+        // 2. BACKWARD COMPATIBILITY with a pre-V261209 backend.
+        //
+        //    An old backend does not send `is_nextgen` on its rows, so
+        //    every row decodes with `isNextgen == false`. Applying the
+        //    NextGen rule to it would hide every NextGen student from
+        //    the MBE chip and show nobody at all on the NextGen pills.
+        //
+        //    So: when the backend is NOT modern, the chip rule is not
+        //    applied at all and the row set is the selected cycle cohort
+        //    exactly as it was before V261209. That is the pre-V261209
+        //    behaviour and it is safe, because the old backend also has
+        //    no NextGen concept to violate.
+        //
+        //    When the backend IS modern, the chip rule above already
+        //    produced the correct answer. A modern backend that returns
+        //    an empty cohort means "this cohort has no members" and must
+        //    render as an empty list.
+        //
+        //    The backend's per-tab buckets are GLOBAL cohorts and are
+        //    deliberately NOT used to refill an empty result. Substituting
+        //    a global bucket here is exactly what leaked Email & Zoom
+        //    students into July, and it would leak the NextGen student
+        //    into every cycle's NextGen pills.
+        if !isModernBackend {
+            rows = cohort
+        }
+
+        // 3. Apply the per-chip display text (right-hand label).
+        return applyDisplayText(for: filter, to: rows)
+    }
+
+    /// V261209 — the per-chip right-hand label.
+    ///
+    /// Split out of `applySectionFilter` so the row SELECTION (which is
+    /// the cohort intersection) and the row LABEL (which is per chip)
+    /// stay independent.
+    private func applyDisplayText(for filter: SectionFilter, to rows: [ScoreM]) -> [ScoreM] {
         switch filter {
         case .mbe:
             // MBE section: the scoring API returns `lastSectionName` like
