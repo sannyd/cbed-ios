@@ -196,7 +196,6 @@
 		A1B2C3030000000000000002 /* sfx_select.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000002 /* sfx_select.caf */; };
 		A1B2C3030000000000000003 /* sfx_partial.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000003 /* sfx_partial.caf */; };
 		A1B2C3030000000000000004 /* sfx_level_up.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000004 /* sfx_level_up.caf */; };
-		A1B2C3030000000000000005 /* bgm_focus.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000005 /* bgm_focus.m4a */; };
 		FF0A917626D4AA86007DB4A8 /* FAIL.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917526D4AA86007DB4A8 /* FAIL.mp3 */; };
 		FF0A917826D4AAC2007DB4A8 /* KICK.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917726D4AAC2007DB4A8 /* KICK.mp3 */; };
 		FF0A917A26D4AB48007DB4A8 /* DING.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917926D4AB48007DB4A8 /* DING.mp3 */; };
@@ -238,6 +237,11 @@
 		FFD5771B2673722200CC9CF1 /* Validation+String.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFD5771A2673722200CC9CF1 /* Validation+String.swift */; };
 		FFE4D16E26AD7AA100594323 /* ScoreCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE4D16C26AD7AA100594323 /* ScoreCell.swift */; };
 		FFE4D16F26AD7AA100594323 /* ScoreCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = FFE4D16D26AD7AA100594323 /* ScoreCell.xib */; };
+		A1B2C3050000000000000001 /* bgm_arcade_hype.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000001 /* bgm_arcade_hype.m4a */; };
+		A1B2C3050000000000000002 /* bgm_boss_rush.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000002 /* bgm_boss_rush.m4a */; };
+		A1B2C3050000000000000003 /* bgm_lofi_groove.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000003 /* bgm_lofi_groove.m4a */; };
+		A1B2C3050000000000000004 /* bgm_kart_pop.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000004 /* bgm_kart_pop.m4a */; };
+		A1B2C3050000000000000005 /* bgm_zen_marimba.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000005 /* bgm_zen_marimba.m4a */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -462,7 +466,6 @@
 		A1B2C3010000000000000002 /* sfx_select.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_select.caf; sourceTree = "<group>"; };
 		A1B2C3010000000000000003 /* sfx_partial.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_partial.caf; sourceTree = "<group>"; };
 		A1B2C3010000000000000004 /* sfx_level_up.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_level_up.caf; sourceTree = "<group>"; };
-		A1B2C3010000000000000005 /* bgm_focus.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_focus.m4a; sourceTree = "<group>"; };
 		FF0A917526D4AA86007DB4A8 /* FAIL.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = FAIL.mp3; sourceTree = "<group>"; };
 		FF0A917726D4AAC2007DB4A8 /* KICK.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = KICK.mp3; sourceTree = "<group>"; };
 		FF0A917926D4AB48007DB4A8 /* DING.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = DING.mp3; sourceTree = "<group>"; };
@@ -504,6 +507,11 @@
 		FFD5771A2673722200CC9CF1 /* Validation+String.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "Validation+String.swift"; sourceTree = "<group>"; };
 		FFE4D16C26AD7AA100594323 /* ScoreCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreCell.swift; sourceTree = "<group>"; };
 		FFE4D16D26AD7AA100594323 /* ScoreCell.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = ScoreCell.xib; sourceTree = "<group>"; };
+		A1B2C3040000000000000001 /* bgm_arcade_hype.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_arcade_hype.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000002 /* bgm_boss_rush.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_boss_rush.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000003 /* bgm_lofi_groove.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_lofi_groove.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000004 /* bgm_kart_pop.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_kart_pop.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000005 /* bgm_zen_marimba.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_zen_marimba.m4a; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -854,7 +862,11 @@
 				A1B2C3010000000000000002 /* sfx_select.caf */,
 				A1B2C3010000000000000003 /* sfx_partial.caf */,
 				A1B2C3010000000000000004 /* sfx_level_up.caf */,
-				A1B2C3010000000000000005 /* bgm_focus.m4a */,
+				A1B2C3040000000000000005 /* bgm_zen_marimba.m4a */,
+				A1B2C3040000000000000004 /* bgm_kart_pop.m4a */,
+				A1B2C3040000000000000003 /* bgm_lofi_groove.m4a */,
+				A1B2C3040000000000000002 /* bgm_boss_rush.m4a */,
+				A1B2C3040000000000000001 /* bgm_arcade_hype.m4a */,
 				185F877B2672763E00A63898 /* Fonts */,
 			);
 			path = "Supporting Files";
@@ -1273,7 +1285,11 @@
 				A1B2C3030000000000000002 /* sfx_select.caf in Resources */,
 				A1B2C3030000000000000003 /* sfx_partial.caf in Resources */,
 				A1B2C3030000000000000004 /* sfx_level_up.caf in Resources */,
-				A1B2C3030000000000000005 /* bgm_focus.m4a in Resources */,
+				A1B2C3050000000000000005 /* bgm_zen_marimba.m4a in Resources */,
+				A1B2C3050000000000000004 /* bgm_kart_pop.m4a in Resources */,
+				A1B2C3050000000000000003 /* bgm_lofi_groove.m4a in Resources */,
+				A1B2C3050000000000000002 /* bgm_boss_rush.m4a in Resources */,
+				A1B2C3050000000000000001 /* bgm_arcade_hype.m4a in Resources */,
 				185F87892672764800A63898 /* Lato-LightItalic.ttf in Resources */,
 				4B0D5B162FBDF8E800026F55 /* AppIconInactive1-120.png in Resources */,
 				4B0D5B172FBDF8E800026F55 /* AppIconInactive1-180.png in Resources */,

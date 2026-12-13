@@ -220,6 +220,17 @@
                                 <nil key="textColor"/>
                                 <nil key="highlightedColor"/>
                             </label>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Music style:" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="MuS-Lb-L01">
+                                <rect key="frame" x="16" y="543.5" width="95" height="20.5"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="17"/>
+                                <nil key="textColor"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <textField opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="248" contentHorizontalAlignment="left" contentVerticalAlignment="center" borderStyle="roundedRect" textAlignment="natural" minimumFontSize="17" translatesAutoresizingMaskIntoConstraints="NO" id="MuS-Tf-L02">
+                                <rect key="frame" x="123" y="536.5" width="271" height="34"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="14"/>
+                                <textInputTraits key="textInputTraits"/>
+                            </textField>
                             <switch opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="750" verticalHuggingPriority="750" contentHorizontalAlignment="center" contentVerticalAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="BmM-Sw-L02">
                                 <rect key="frame" x="171" y="488" width="51" height="31"/>
                                 <color key="onTintColor" name="Primary Blue"/>
@@ -350,7 +361,11 @@
                             <constraint firstItem="BmM-Lb-L01" firstAttribute="top" secondItem="k3W-Hu-lm5" secondAttribute="bottom" constant="40" id="BmM-c2-L01"/>
                             <constraint firstItem="BmM-Sw-L02" firstAttribute="leading" secondItem="BmM-Lb-L01" secondAttribute="trailing" constant="12" id="BmM-c3-L01"/>
                             <constraint firstItem="BmM-Sw-L02" firstAttribute="centerY" secondItem="BmM-Lb-L01" secondAttribute="centerY" id="BmM-c4-L01"/>
-                            <constraint firstItem="y5T-DM-Nyp" firstAttribute="top" secondItem="BmM-Lb-L01" secondAttribute="bottom" constant="40" id="u1H-ll-tfQ"/>
+                            <constraint firstItem="MuS-Lb-L01" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="16" id="MuS-c1-L01"/>
+                            <constraint firstItem="MuS-Lb-L01" firstAttribute="top" secondItem="BmM-Lb-L01" secondAttribute="bottom" constant="40" id="MuS-c2-L01"/>
+                            <constraint firstItem="MuS-Tf-L02" firstAttribute="leading" secondItem="MuS-Lb-L01" secondAttribute="trailing" constant="12" id="MuS-c3-L01"/>
+                            <constraint firstItem="MuS-Tf-L02" firstAttribute="centerY" secondItem="MuS-Lb-L01" secondAttribute="centerY" id="MuS-c4-L01"/>
+                            <constraint firstItem="y5T-DM-Nyp" firstAttribute="top" secondItem="MuS-Lb-L01" secondAttribute="bottom" constant="40" id="u1H-ll-tfQ"/>
                             <constraint firstItem="4Lb-mW-kPx" firstAttribute="leading" secondItem="y5T-DM-Nyp" secondAttribute="trailing" constant="12" id="u8d-Z4-v7e"/>
                             <constraint firstItem="NhD-vw-fMl" firstAttribute="top" secondItem="b8V-Vv-I8x" secondAttribute="bottom" constant="20" id="uZX-CY-cbM"/>
                             <constraint firstItem="NhD-vw-fMl" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="20" id="usa-nJ-58r"/>
@@ -381,6 +396,7 @@
                         <outlet property="profileImageView" destination="l59-TT-hgF" id="PYO-gr-l5e"/>
                         <outlet property="soundEffectsSwitch" destination="mVf-L3-zR7" id="B6o-YG-FgV"/>
                         <outlet property="backgroundMusicSwitch" destination="BmM-Sw-L02" id="BmM-o1-L01"/>
+                        <outlet property="musicStyleTextfield" destination="MuS-Tf-L02" id="MuS-o1-L01"/>
                     </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="Ief-a0-LHa" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>

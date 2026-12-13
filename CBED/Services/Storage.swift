@@ -15,6 +15,7 @@ enum StorageKey: String {
     case isEnableFaceID
     case isButtonSoundEnabled
     case isBackgroundMusicEnabled
+    case selectedBGMTrack
     case pendingLevelUpLevelID
     case isNotificationTestingEnabled
     case isAppIconTestingEnabled
@@ -77,6 +78,7 @@ struct Storage: StorageProtocol {
         // V261213 — preserve the new audio / celebration state across a
         // storage wipe, the same way the theme and sound settings are.
         let isBackgroundMusicEnabled = Storage.isBackgroundMusicEnabled
+        let selectedBGMTrack = Storage.selectedBGMTrack
         let pendingLevelUpLevelID = Storage.pendingLevelUpLevelID
         let dictionary = UserDefaults.standard.dictionaryRepresentation()
         dictionary.keys.forEach { key in
@@ -86,6 +88,7 @@ struct Storage: StorageProtocol {
         Storage.appFontSize = savedFontSize
         Storage.isButtonSoundEnabled = isButtonSoundEnabled
         Storage.isBackgroundMusicEnabled = isBackgroundMusicEnabled
+        Storage.selectedBGMTrack = selectedBGMTrack
         Storage.pendingLevelUpLevelID = pendingLevelUpLevelID
     }
 }

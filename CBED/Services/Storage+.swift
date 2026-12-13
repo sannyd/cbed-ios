@@ -128,6 +128,28 @@ extension Storage {
         }
     }
 
+    /// V261213: the background-music track the student picked.
+    ///
+    /// Defaults to `.arcadeHype` -- the most upbeat loop, and the one
+    /// that best matches "I am here to work". A stored value that no
+    /// longer maps to a known track (e.g. after a future release drops
+    /// a track) falls back to the default rather than leaving the app
+    /// with no music at all.
+    static var selectedBGMTrack: AudioFeedbackManager.BGMTrack {
+        get {
+            let key = StorageKey.selectedBGMTrack.rawValue
+            guard let raw = UserDefaults.standard.string(forKey: key),
+                  let track = AudioFeedbackManager.BGMTrack(rawValue: raw) else {
+                return .arcadeHype
+            }
+            return track
+        }
+        set {
+            UserDefaults.standard.setValue(newValue.rawValue,
+                                           forKey: StorageKey.selectedBGMTrack.rawValue)
+        }
+    }
+
     /// V261213: the level id whose unlock celebration is still pending.
     ///
     /// The backend advances the student's section pointer only when a

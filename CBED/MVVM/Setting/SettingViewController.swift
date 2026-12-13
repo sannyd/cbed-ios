@@ -112,8 +112,11 @@ final class SettingViewController: UIViewController {
     @IBOutlet weak var soundEffectsSwitch: UISwitch!
     /// V261213 — the "Background music" switch, directly below the
     /// "Sound effects" switch in Setting.storyboard. Gates the ambient
-    /// study loop (`bgm_focus.m4a`).
+    /// study loop.
     @IBOutlet weak var backgroundMusicSwitch: UISwitch!
+    /// V261213 — the "Music style" wheel, directly below "Background
+    /// music". Picks which of the five BGM loops plays.
+    @IBOutlet weak var musicStyleTextfield: UITextField!
     @IBOutlet weak var appearanceSegmentedControl: UISegmentedControl!
     @IBOutlet weak var fontSizeTextfield: UITextField!
     @IBOutlet weak var examLocationMenu: SwiftyMenu!
@@ -143,6 +146,9 @@ final class SettingViewController: UIViewController {
     private let mptPickerView = UIPickerView()
     private let fontSizePickerView = UIPickerView()
     private let fontSizeOptionsDataSource = AppFontSize.allCases
+    /// V261213 — the "Music style" wheel.
+    private let musicStylePickerView = UIPickerView()
+    private let musicStyleOptionsDataSource = AudioFeedbackManager.BGMTrack.allCases
     
     // MARK: - Life Cycle
     
@@ -152,9 +158,14 @@ final class SettingViewController: UIViewController {
         configurePickerTextField(essayTextfield, inputView: essayPickerView)
         configurePickerTextField(mptTextfield, inputView: mptPickerView)
         configurePickerTextField(fontSizeTextfield, inputView: fontSizePickerView)
+        configurePickerTextField(musicStyleTextfield, inputView: musicStylePickerView)
         profileImageView.setRoundShape()
         soundEffectsSwitch.isOn = Storage.isButtonSoundEnabled
         backgroundMusicSwitch.isOn = Storage.isBackgroundMusicEnabled
+        musicStyleTextfield.text = Storage.selectedBGMTrack.displayName
+        if let selectedRow = musicStyleOptionsDataSource.firstIndex(of: Storage.selectedBGMTrack) {
+            musicStylePickerView.selectRow(selectedRow, inComponent: 0, animated: false)
+        }
         appearanceSegmentedControl.selectedSegmentIndex = Storage.appTheme.rawValue
         fontSizeTextfield.text = Storage.appFontSize.title
         fontSizeTextfield.applyAppFontScaling()
@@ -472,8 +483,13 @@ final class SettingViewController: UIViewController {
          Observable
             .just(fontSizeOptionsDataSource)
             .bind(to: fontSizePickerView.rx.itemTitles) { _, item in
-                item.title
-            },
+            item.title
+        },
+         Observable
+            .just(musicStyleOptionsDataSource)
+            .bind(to: musicStylePickerView.rx.itemTitles) { _, item in
+            item.displayName
+        },
          buttonLogout
             .rxButtonTapped
             .subscribe(onNext: { _ in
@@ -499,10 +515,17 @@ final class SettingViewController: UIViewController {
             .isOn
             .skip(1)
             .subscribe(onNext: { isEnabled in
-                // V261213 — start / pause the ambient loop IMMEDIATELY so
-                // the student hears the change without leaving Settings.
+                // V261213 — start / pause the loop IMMEDIATELY so the
+                // student hears the change without leaving Settings.
                 Storage.isBackgroundMusicEnabled = isEnabled
                 AudioFeedbackManager.shared.applyBackgroundMusicPreference()
+            }),
+         musicStylePickerView
+            .rx
+            .modelSelected(AudioFeedbackManager.BGMTrack.self)
+            .compactMap { $0.first }
+            .subscribe(onNext: { [weak self] track in
+                self?.applyMusicStyle(track)
             }),
          appearanceSegmentedControl
             .rx
@@ -524,6 +547,34 @@ final class SettingViewController: UIViewController {
             .forEach { $0.disposed(by: disposeBag) }
     }
     
+    /// V261213 — apply the "Music style" selection.
+    ///
+    /// Selecting a track does three things:
+    ///   1. stores the choice,
+    ///   2. turns "Background music" ON if it was off (picking a track
+    ///      clearly means the student wants to hear it), and
+    ///   3. previews the new track immediately so they can hear what
+    ///      they picked without leaving Settings.
+    private func applyMusicStyle(_ track: AudioFeedbackManager.BGMTrack) {
+        musicStyleTextfield.text = track.displayName
+
+        let isNewSelection = Storage.selectedBGMTrack != track
+        Storage.selectedBGMTrack = track
+
+        // Turning the switch on is part of the gesture -- the student
+        // just told us they want music.
+        if !Storage.isBackgroundMusicEnabled {
+            Storage.isBackgroundMusicEnabled = true
+            backgroundMusicSwitch.setOn(true, animated: true)
+        }
+
+        if isNewSelection {
+            AudioFeedbackManager.shared.switchBackgroundMusic(to: track)
+        } else {
+            AudioFeedbackManager.shared.applyBackgroundMusicPreference()
+        }
+    }
+
     private func applyFontSize(_ fontSize: AppFontSize) {
         fontSizeTextfield.text = fontSize.title
         fontSizeTextfield.applyAppFontScaling()

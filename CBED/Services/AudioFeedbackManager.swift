@@ -70,6 +70,55 @@ final class AudioFeedbackManager {
         case error
     }
 
+    /// The background-music tracks the student can choose from.
+    ///
+    /// Each case maps to one bundled `.m4a` loop. The loops are all
+    /// bright and upbeat (major / dorian keys) so the app never drones
+    /// the student down while they grind practice questions.
+    enum BGMTrack: String, CaseIterable {
+        case arcadeHype
+        case bossRush
+        case lofiGroove
+        case kartPop
+        case zenMarimba
+
+        /// The bundled resource name (without extension).
+        var resourceName: String {
+            switch self {
+            case .arcadeHype: return "bgm_arcade_hype"
+            case .bossRush: return "bgm_boss_rush"
+            case .lofiGroove: return "bgm_lofi_groove"
+            case .kartPop: return "bgm_kart_pop"
+            case .zenMarimba: return "bgm_zen_marimba"
+            }
+        }
+
+        var fileExtension: String { "m4a" }
+
+        /// The name shown in the Settings wheel.
+        var displayName: String {
+            switch self {
+            case .arcadeHype: return "Arcade Hype"
+            case .bossRush: return "Boss Battle"
+            case .lofiGroove: return "Lo-Fi Groove"
+            case .kartPop: return "Synth Pop"
+            case .zenMarimba: return "Zen Marimba"
+            }
+        }
+
+        /// A one-line description of the track's mood, shown under the
+        /// wheel so the student knows what they are about to hear.
+        var subtitle: String {
+            switch self {
+            case .arcadeHype: return "128 BPM · chiptune energy"
+            case .bossRush: return "140 BPM · relentless arpeggios"
+            case .lofiGroove: return "85 BPM · bright Rhodes groove"
+            case .kartPop: return "120 BPM · bouncy arcade pop"
+            case .zenMarimba: return "72 BPM · light marimba pulse"
+            }
+        }
+    }
+
     static let shared = AudioFeedbackManager()
 
     // MARK: - Pitch escalation
@@ -103,6 +152,12 @@ final class AudioFeedbackManager {
     /// The selection feedback generator.
     private let selectionGenerator = UISelectionFeedbackGenerator()
 
+    /// Whether the audio session has already been configured.
+    ///
+    /// Guards against calling `setActive(true)` twice -- see
+    /// `configureSession()`.
+    private var isSessionConfigured = false
+
     private init() {}
 
     // MARK: - Session
@@ -112,13 +167,39 @@ final class AudioFeedbackManager {
     /// `.ambient` means the app respects the ringer switch and never
     /// interrupts other audio. `.mixWithOthers` lets the user's music
     /// keep playing underneath.
+    ///
+    /// IMPORTANT: this is IDEMPOTENT.
+    ///
+    /// `AVAudioSession.setActive(true)` can BLOCK the calling thread
+    /// when the session is already active -- on the simulator it hangs
+    /// the main thread outright. The app configures the session at
+    /// launch, and every later entry point (starting the BGM, switching
+    /// tracks) calls this again. Without the guard, the second
+    /// `setActive(true)` would freeze the UI on the very first tap.
+    ///
+    /// So: only the first call does any work. If the category was
+    /// changed by something else, the category is re-applied (cheap),
+    /// but `setActive` is not repeated.
     func configureSession() {
         let session = AVAudioSession.sharedInstance()
+
+        if isSessionConfigured {
+            // The category may have been changed underneath us; re-apply
+            // it, but never call setActive again.
+            if session.category != .ambient {
+                try? session.setCategory(.ambient,
+                                         mode: .default,
+                                         options: [.mixWithOthers])
+            }
+            return
+        }
+
         do {
             try session.setCategory(.ambient,
                                     mode: .default,
                                     options: [.mixWithOthers])
             try session.setActive(true, options: [])
+            isSessionConfigured = true
         } catch {
             // Audio is non-essential -- a failure here must never crash
             // or block the app.
@@ -225,42 +306,121 @@ final class AudioFeedbackManager {
 
     // MARK: - Background music
 
-    /// Start (or resume) the ambient study loop.
+    /// The track the player is currently loaded with.
+    ///
+    /// Tracked separately from the player so a switch can tell the
+    /// difference between "same track, just paused" and "a different
+    /// track was selected".
+    private var bgmCurrentTrack: BGMTrack?
+
+    /// Whether the background music SHOULD be playing right now.
+    ///
+    /// The player is loaded off the main thread, so this flag is what
+    /// decides whether a player that finished loading actually starts.
+    /// Without it, a load that was in flight when the student
+    /// backgrounded the app would start playing on arrival.
+    private var bgmShouldPlay = false
+
+    /// The queue the background-music player is prepared on.
+    ///
+    /// Preparing an `AVAudioPlayer` can block for a noticeable time
+    /// while the audio hardware initialises (on the simulator it can
+    /// take tens of seconds). Doing that on the main thread freezes
+    /// the UI -- the student taps a track in Settings and the app stops
+    /// responding until the player is ready.
+    private let bgmQueue = DispatchQueue(label: "com.barexamdrills.bgm",
+                                          qos: .userInitiated)
+
+    /// Start (or resume) the background music.
+    ///
+    /// If the selected track differs from the one currently loaded, the
+    /// player is rebuilt so the new track starts from the top.
+    ///
+    /// The player is PREPARED OFF THE MAIN THREAD and only handed back
+    /// to the main thread to be played.
     func startBackgroundMusic() {
         guard Storage.isBackgroundMusicEnabled else { return }
         configureSession()
+        bgmShouldPlay = true
 
-        if bgmPlayer == nil {
-            guard let url = Bundle.main.url(forResource: "bgm_focus",
-                                            withExtension: "m4a") else {
-                NSLog("[AudioFeedbackManager] bgm_focus.m4a missing from the bundle")
+        let track = Storage.selectedBGMTrack
+
+        if bgmPlayer == nil || bgmCurrentTrack != track {
+            // Drop any player for the old track before loading the new
+            // one, so the two never overlap.
+            bgmPlayer?.stop()
+            bgmPlayer = nil
+            bgmCurrentTrack = nil
+
+            guard let url = Bundle.main.url(forResource: track.resourceName,
+                                            withExtension: track.fileExtension) else {
+                NSLog("[AudioFeedbackManager] \(track.resourceName).\(track.fileExtension) "
+                      + "missing from the bundle")
                 return
             }
-            do {
-                let player = try AVAudioPlayer(contentsOf: url)
-                player.numberOfLoops = -1      // loop forever
-                player.volume = 0.35
-                player.prepareToPlay()
-                bgmPlayer = player
-            } catch {
-                NSLog("[AudioFeedbackManager] bgm playback failed: \(error)")
-                return
+
+            bgmQueue.async { [weak self] in
+                do {
+                    let player = try AVAudioPlayer(contentsOf: url)
+                    player.numberOfLoops = -1      // loop forever
+                    player.volume = 0.35
+                    player.prepareToPlay()
+
+                    DispatchQueue.main.async {
+                        guard let self else { return }
+                        // The student may have picked a different track
+                        // (or turned the music off) while we were
+                        // loading. Drop this player if so.
+                        guard Storage.selectedBGMTrack == track else { return }
+                        self.bgmPlayer = player
+                        self.bgmCurrentTrack = track
+                        if self.bgmShouldPlay {
+                            player.play()
+                        }
+                    }
+                } catch {
+                    NSLog("[AudioFeedbackManager] bgm playback failed: \(error)")
+                }
             }
+            return
         }
 
         bgmPlayer?.play()
     }
 
-    /// Pause the ambient study loop.
+    /// Pause the background music.
     func pauseBackgroundMusic() {
+        bgmShouldPlay = false
         bgmPlayer?.pause()
     }
 
-    /// Stop the ambient study loop and release the player.
+    /// Stop the background music and release the player.
     func stopBackgroundMusic() {
+        bgmShouldPlay = false
         bgmPlayer?.stop()
         bgmPlayer = nil
+        bgmCurrentTrack = nil
     }
+
+    /// Switch to a different background-music track.
+    ///
+    /// The new track starts playing IMMEDIATELY so the student hears the
+    /// choice right away, even if background music was previously off.
+    func switchBackgroundMusic(to track: BGMTrack) {
+        // Drop the current player so the new track starts from the top
+        // rather than resuming mid-bar.
+        stopBackgroundMusic()
+        Storage.selectedBGMTrack = track
+        startBackgroundMusic()
+    }
+
+    /// The track currently loaded into the background-music player.
+    ///
+    /// `nil` when no track is loaded. The player is prepared off the
+    /// main thread, so this becomes non-nil shortly AFTER a switch is
+    /// requested -- it is the honest answer to "is the music actually
+    /// playing right now?".
+    var loadedBGMTrack: BGMTrack? { bgmCurrentTrack }
 
     /// Apply the user's current background-music preference.
     func applyBackgroundMusicPreference() {
