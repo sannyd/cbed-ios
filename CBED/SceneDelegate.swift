@@ -67,9 +67,25 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        // V261213 — resume the ambient study loop when the app comes
+        // back to the foreground (only if the student asked for it).
+        if Storage.isBackgroundMusicEnabled {
+            AudioFeedbackManager.shared.startBackgroundMusic()
+        }
         // Route to the legacy applicationDidBecomeActive so the
         // FaceID prompt logic in AppDelegate keeps working without
         // duplication.
         AppDelegate.shared?.applicationDidBecomeActiveForScene()
+    }
+
+    /// V261213 — pause the ambient loop when the app leaves the
+    /// foreground so it does not keep playing in the background.
+    func sceneWillResignActive(_ scene: UIScene) {
+        AudioFeedbackManager.shared.pauseBackgroundMusic()
+    }
+
+    /// V261213 — also pause when the app is fully backgrounded.
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        AudioFeedbackManager.shared.pauseBackgroundMusic()
     }
 }

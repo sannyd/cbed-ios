@@ -121,11 +121,61 @@ final class ExamViewController: UIViewController, UICollectionViewDelegateFlowLa
             .asDriverOnErrorJustComplete()
             .drive(errorBinding),
          output
+            .answerEvaluated
+            .asDriverOnErrorJustComplete()
+            .drive(onNext: { [weak self] result in
+                self?.handleAnswerEvaluated(result)
+            }),
+         output
             .eliminateButtonTitle
             .asDriverOnErrorJustComplete()
             .drive(buttonEliminateAnswer.rx.title())
         ]
             .forEach { $0.disposed(by: disposeBag) }
+    }
+    
+    // MARK: - Answer feedback (V261213)
+    
+    /// React to a graded answer.
+    ///
+    /// - Correct: float a "+1" badge over the answer area, and a
+    ///   "Nx STREAK!" badge once the student is on a run of 3+.
+    /// - Partial: float a "+N" badge in amber.
+    /// - Wrong: shake the answer card horizontally.
+    private func handleAnswerEvaluated(_ result: QuestionEvaluationResult) {
+        switch result.type {
+        case .correct(let points):
+            showFloatingBadge(text: "+\(points)",
+                              tint: UIColor.systemGreen)
+            if result.streak >= 3 {
+                showFloatingBadge(text: "\(result.streak)x STREAK!",
+                                  tint: UIColor.systemOrange)
+            }
+        case .partial(let points):
+            showFloatingBadge(text: "+\(points)",
+                              tint: UIColor.systemOrange)
+        case .wrong:
+            containerView.shakeHorizontally()
+        }
+    }
+    
+    /// Float a badge over the answer area and remove it when done.
+    private func showFloatingBadge(text: String, tint: UIColor) {
+        let badge = FloatingBadgeView()
+        badge.configure(text: text, tint: tint)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        containerView.addSubview(badge)
+        containerView.bringSubviewToFront(badge)
+
+        NSLayoutConstraint.activate([
+            badge.centerXAnchor.constraint(equalTo: containerView.centerXAnchor),
+            badge.topAnchor.constraint(equalTo: containerView.topAnchor, constant: 24),
+            badge.heightAnchor.constraint(equalToConstant: 40),
+        ])
+
+        badge.floatUpAndFade { [weak badge] in
+            badge?.removeFromSuperview()
+        }
     }
     
     private func setupCollectionView() {

@@ -83,7 +83,39 @@ final class LevelViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         presentMPRESubscriberWarningIfNeeded()
+        firePendingLevelUpCelebrationIfNeeded()
     }
+    
+    /// V261213 — fire the level-up celebration.
+    ///
+    /// The exam records a pending celebration when a section is graded
+    /// >= 90% (the backend's own unlock threshold). The unlock itself
+    /// lives on the server, so this screen is where the student actually
+    /// SEES the newly unlocked content -- which makes it the right place
+    /// to celebrate.
+    private func firePendingLevelUpCelebrationIfNeeded() {
+        guard let pendingLevelID = Storage.pendingLevelUpLevelID else {
+            return
+        }
+        
+        // Only celebrate if the level that was just unlocked is one of the
+        // levels this screen is actually showing.
+        guard displayedLevelIDs.contains(pendingLevelID) else {
+            return
+        }
+        
+        // Clear it first so a re-render cannot double-fire.
+        Storage.pendingLevelUpLevelID = nil
+        
+        AudioFeedbackManager.shared.playIfEnabled(.levelUp)
+        AudioFeedbackManager.shared.playHaptic(.success)
+        burstConfetti(colors: [.systemRed, .systemGreen, .systemBlue,
+                               .systemYellow, .systemPurple],
+                      intensity: 1.0)
+    }
+    
+    /// The ids of the levels currently rendered in the collection view.
+    private var displayedLevelIDs: Set<Int> = []
     
     deinit {
         logDeinit()
@@ -117,6 +149,14 @@ final class LevelViewController: UIViewController {
         
         [output
             .levels
+            .do(onNext: { [weak self] sections in
+                // V261213 — remember which levels are on screen so the
+                // level-up celebration can tell whether the level that
+                // was just unlocked is one of them.
+                self?.displayedLevelIDs = Set(sections.flatMap { section in
+                    section.items.map { $0.id }
+                })
+            })
             .drive(collectionView.rx.items(dataSource: collectionView.rxDatasource)),
          output
             .isReloading

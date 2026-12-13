@@ -54,7 +54,7 @@
                                         <color key="textColor" name="Primary Blue"/>
                                         <nil key="highlightedColor"/>
                                     </label>
-                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Version 261209 (1)" textAlignment="center" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Vrs-11-3-La">
+                                    <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Version 261213 (1)" textAlignment="center" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="Vrs-11-3-La">
                                         <rect key="frame" x="0.0" y="82.5" width="39" height="19.5"/>
                                         <fontDescription key="fontDescription" name="Lato-Regular" family="Lato" pointSize="14"/>
                                         <color key="textColor" name="Primary Text"/>
@@ -214,6 +214,16 @@
                                 <rect key="frame" x="131" y="427.5" width="51" height="31"/>
                                 <color key="onTintColor" name="Primary Blue"/>
                             </switch>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Background music:" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="BmM-Lb-L01">
+                                <rect key="frame" x="16" y="493.5" width="143" height="20.5"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="17"/>
+                                <nil key="textColor"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <switch opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="750" verticalHuggingPriority="750" contentHorizontalAlignment="center" contentVerticalAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="BmM-Sw-L02">
+                                <rect key="frame" x="171" y="488" width="51" height="31"/>
+                                <color key="onTintColor" name="Primary Blue"/>
+                            </switch>
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Exam location:" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="NhD-vw-fMl">
                                 <rect key="frame" x="20" y="551.5" width="111" height="20.5"/>
                                 <fontDescription key="fontDescription" type="system" pointSize="17"/>
@@ -336,7 +346,11 @@
                             <constraint firstItem="AiX-oA-zqk" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="20" id="nn4-Km-86y"/>
                             <constraint firstItem="b8V-Vv-I8x" firstAttribute="top" secondItem="y5T-DM-Nyp" secondAttribute="bottom" constant="20" id="p4s-W7-zJ3"/>
                             <constraint firstItem="ejP-2Q-SFL" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="16" id="rwh-Zi-WGq"/>
-                            <constraint firstItem="y5T-DM-Nyp" firstAttribute="top" secondItem="k3W-Hu-lm5" secondAttribute="bottom" constant="40" id="u1H-ll-tfQ"/>
+                            <constraint firstItem="BmM-Lb-L01" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="16" id="BmM-c1-L01"/>
+                            <constraint firstItem="BmM-Lb-L01" firstAttribute="top" secondItem="k3W-Hu-lm5" secondAttribute="bottom" constant="40" id="BmM-c2-L01"/>
+                            <constraint firstItem="BmM-Sw-L02" firstAttribute="leading" secondItem="BmM-Lb-L01" secondAttribute="trailing" constant="12" id="BmM-c3-L01"/>
+                            <constraint firstItem="BmM-Sw-L02" firstAttribute="centerY" secondItem="BmM-Lb-L01" secondAttribute="centerY" id="BmM-c4-L01"/>
+                            <constraint firstItem="y5T-DM-Nyp" firstAttribute="top" secondItem="BmM-Lb-L01" secondAttribute="bottom" constant="40" id="u1H-ll-tfQ"/>
                             <constraint firstItem="4Lb-mW-kPx" firstAttribute="leading" secondItem="y5T-DM-Nyp" secondAttribute="trailing" constant="12" id="u8d-Z4-v7e"/>
                             <constraint firstItem="NhD-vw-fMl" firstAttribute="top" secondItem="b8V-Vv-I8x" secondAttribute="bottom" constant="20" id="uZX-CY-cbM"/>
                             <constraint firstItem="NhD-vw-fMl" firstAttribute="leading" secondItem="vDu-zF-Fre" secondAttribute="leading" constant="20" id="usa-nJ-58r"/>
@@ -366,6 +380,7 @@
                         <outlet property="mptTextfield" destination="IVv-YE-XD8" id="ZJg-g6-M4b"/>
                         <outlet property="profileImageView" destination="l59-TT-hgF" id="PYO-gr-l5e"/>
                         <outlet property="soundEffectsSwitch" destination="mVf-L3-zR7" id="B6o-YG-FgV"/>
+                        <outlet property="backgroundMusicSwitch" destination="BmM-Sw-L02" id="BmM-o1-L01"/>
                     </connections>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="Ief-a0-LHa" userLabel="First Responder" customClass="UIResponder" sceneMemberID="firstResponder"/>

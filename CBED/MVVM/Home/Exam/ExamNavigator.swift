@@ -38,6 +38,15 @@ enum QuestionAlertType {
 struct QuestionEvaluationResult {
     let type: QuestionAlertType
     let description: String?
+    /// V261213 — the consecutive-correct streak at the moment this
+    /// answer was evaluated. Drives the "Nx STREAK!" badge.
+    let streak: Int
+
+    init(type: QuestionAlertType, description: String?, streak: Int = 0) {
+        self.type = type
+        self.description = description
+        self.streak = streak
+    }
 }
 
 protocol ExamNavigatorType {

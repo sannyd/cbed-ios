@@ -93,6 +93,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
         context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
         UIButton.installTapFeedbackSwizzle()
+        // V261213 — configure the shared audio session BEFORE any sound
+        // plays. `.ambient` + `.mixWithOthers` means the app never
+        // interrupts the student's music and never silences itself.
+        AudioFeedbackManager.shared.configureSession()
         AudioFeedbackManager.shared.prepare()
 
         RxImagePickerDelegateProxy.register { RxImagePickerDelegateProxy(imagePicker: $0) }

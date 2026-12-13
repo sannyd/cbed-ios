@@ -191,6 +191,12 @@
 		FF0A917026D23ECF007DB4A8 /* ReceiptM.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0A916F26D23ECF007DB4A8 /* ReceiptM.swift */; };
 		FF0A917226D3CDA9007DB4A8 /* Notification+.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0A917126D3CDA9007DB4A8 /* Notification+.swift */; };
 		FF0A917426D4AA4E007DB4A8 /* VICTORY.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917326D4AA4E007DB4A8 /* VICTORY.mp3 */; };
+		A1B2C3020000000000000011 /* CelebrationEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3020000000000000010 /* CelebrationEffects.swift */; };
+		A1B2C3030000000000000001 /* sfx_tap.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000001 /* sfx_tap.caf */; };
+		A1B2C3030000000000000002 /* sfx_select.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000002 /* sfx_select.caf */; };
+		A1B2C3030000000000000003 /* sfx_partial.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000003 /* sfx_partial.caf */; };
+		A1B2C3030000000000000004 /* sfx_level_up.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000004 /* sfx_level_up.caf */; };
+		A1B2C3030000000000000005 /* bgm_focus.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000005 /* bgm_focus.m4a */; };
 		FF0A917626D4AA86007DB4A8 /* FAIL.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917526D4AA86007DB4A8 /* FAIL.mp3 */; };
 		FF0A917826D4AAC2007DB4A8 /* KICK.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917726D4AAC2007DB4A8 /* KICK.mp3 */; };
 		FF0A917A26D4AB48007DB4A8 /* DING.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917926D4AB48007DB4A8 /* DING.mp3 */; };
@@ -451,6 +457,12 @@
 		FF0A916F26D23ECF007DB4A8 /* ReceiptM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptM.swift; sourceTree = "<group>"; };
 		FF0A917126D3CDA9007DB4A8 /* Notification+.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Notification+.swift"; sourceTree = "<group>"; };
 		FF0A917326D4AA4E007DB4A8 /* VICTORY.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = VICTORY.mp3; sourceTree = "<group>"; };
+		A1B2C3020000000000000010 /* CelebrationEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationEffects.swift; sourceTree = "<group>"; };
+		A1B2C3010000000000000001 /* sfx_tap.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_tap.caf; sourceTree = "<group>"; };
+		A1B2C3010000000000000002 /* sfx_select.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_select.caf; sourceTree = "<group>"; };
+		A1B2C3010000000000000003 /* sfx_partial.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_partial.caf; sourceTree = "<group>"; };
+		A1B2C3010000000000000004 /* sfx_level_up.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_level_up.caf; sourceTree = "<group>"; };
+		A1B2C3010000000000000005 /* bgm_focus.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_focus.m4a; sourceTree = "<group>"; };
 		FF0A917526D4AA86007DB4A8 /* FAIL.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = FAIL.mp3; sourceTree = "<group>"; };
 		FF0A917726D4AAC2007DB4A8 /* KICK.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = KICK.mp3; sourceTree = "<group>"; };
 		FF0A917926D4AB48007DB4A8 /* DING.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = DING.mp3; sourceTree = "<group>"; };
@@ -838,6 +850,11 @@
 				FF0A917726D4AAC2007DB4A8 /* KICK.mp3 */,
 				FF0A917526D4AA86007DB4A8 /* FAIL.mp3 */,
 				FF0A917326D4AA4E007DB4A8 /* VICTORY.mp3 */,
+				A1B2C3010000000000000001 /* sfx_tap.caf */,
+				A1B2C3010000000000000002 /* sfx_select.caf */,
+				A1B2C3010000000000000003 /* sfx_partial.caf */,
+				A1B2C3010000000000000004 /* sfx_level_up.caf */,
+				A1B2C3010000000000000005 /* bgm_focus.m4a */,
 				185F877B2672763E00A63898 /* Fonts */,
 			);
 			path = "Supporting Files";
@@ -1102,6 +1119,7 @@
 				FFD5770126736FDC00CC9CF1 /* APIClient.swift */,
 				FFD5770326736FEA00CC9CF1 /* TokenAdapter.swift */,
 				7A1C0A992FC0011100C0DE01 /* AudioFeedbackManager.swift */,
+				A1B2C3020000000000000010 /* CelebrationEffects.swift */,
 				5E71917C2FBDDE3C00F6A342 /* AppIconManager.swift */,
 				2D38B6872FBDC2B800D91A10 /* NotificationScheduler.swift */,
 				1C2A0D982FEEA10000A1B2C3 /* ReviewManager.swift */,
@@ -1251,6 +1269,11 @@
 				185F878C2672764800A63898 /* Lato-Black.ttf in Resources */,
 				185B0646267A582300A17664 /* UsefulLinkCell.xib in Resources */,
 				FF0A917426D4AA4E007DB4A8 /* VICTORY.mp3 in Resources */,
+				A1B2C3030000000000000001 /* sfx_tap.caf in Resources */,
+				A1B2C3030000000000000002 /* sfx_select.caf in Resources */,
+				A1B2C3030000000000000003 /* sfx_partial.caf in Resources */,
+				A1B2C3030000000000000004 /* sfx_level_up.caf in Resources */,
+				A1B2C3030000000000000005 /* bgm_focus.m4a in Resources */,
 				185F87892672764800A63898 /* Lato-LightItalic.ttf in Resources */,
 				4B0D5B162FBDF8E800026F55 /* AppIconInactive1-120.png in Resources */,
 				4B0D5B172FBDF8E800026F55 /* AppIconInactive1-180.png in Resources */,
@@ -1544,6 +1567,7 @@
 				FFD577062673700300CC9CF1 /* Storage.swift in Sources */,
 				FFD577082673700A00CC9CF1 /* Storage+.swift in Sources */,
 				7A1C0A9A2FC0011100C0DE01 /* AudioFeedbackManager.swift in Sources */,
+				A1B2C3020000000000000011 /* CelebrationEffects.swift in Sources */,
 				5E71917D2FBDDE3C00F6A342 /* AppIconManager.swift in Sources */,
 				2D38B6882FBDC2B800D91A10 /* NotificationScheduler.swift in Sources */,
 				185B05FD2676192500A17664 /* AnswerM.swift in Sources */,
@@ -1719,7 +1743,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 261209;
+				MARKETING_VERSION = 261213;
 				PRODUCT_BUNDLE_IDENTIFIER = com.barexamdrills.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1743,7 +1767,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 261209;
+				MARKETING_VERSION = 261213;
 				PRODUCT_BUNDLE_IDENTIFIER = com.barexamdrills.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -1774,7 +1798,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 261209;
+				MARKETING_VERSION = 261213;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.barexamdrills.app.CBED-Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1808,7 +1832,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 261209;
+				MARKETING_VERSION = 261213;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.barexamdrills.app.CBED-Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

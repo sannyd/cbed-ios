@@ -111,9 +111,50 @@ extension Storage {
         }
     }
 
+    /// V261213: the "Background music" switch.
+    ///
+    /// Defaults to `false` -- background music is opt-in, so the app never
+    /// starts making noise behind the student's back.
+    static var isBackgroundMusicEnabled: Bool {
+        get {
+            if UserDefaults.standard.object(forKey: StorageKey.isBackgroundMusicEnabled.rawValue) == nil {
+                return false
+            } else {
+                return UserDefaults.standard.bool(forKey: StorageKey.isBackgroundMusicEnabled.rawValue)
+            }
+        }
+        set {
+            UserDefaults.standard.setValue(newValue, forKey: StorageKey.isBackgroundMusicEnabled.rawValue)
+        }
+    }
+
+    /// V261213: the level id whose unlock celebration is still pending.
+    ///
+    /// The backend advances the student's section pointer only when a
+    /// section is graded >= 90%. The iOS app cannot see that transition
+    /// directly (the pointer lives on the server), so the exam records
+    /// the pending celebration here and the LEVEL screens fire it the
+    /// next time the student looks at them -- which is where the newly
+    /// unlocked content actually becomes visible.
+    ///
+    /// Stored as a raw Int in UserDefaults.
+    static var pendingLevelUpLevelID: Int? {
+        get {
+            let value = UserDefaults.standard.object(forKey: StorageKey.pendingLevelUpLevelID.rawValue)
+            return value as? Int
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.setValue(newValue, forKey: StorageKey.pendingLevelUpLevelID.rawValue)
+            } else {
+                UserDefaults.standard.removeObject(forKey: StorageKey.pendingLevelUpLevelID.rawValue)
+            }
+        }
+    }
+
     static var isNotificationTestingEnabled: Bool {
         get {
-            UserDefaults.standard.bool(forKey: StorageKey.isNotificationTestingEnabled.rawValue)
+            return UserDefaults.standard.bool(forKey: StorageKey.isNotificationTestingEnabled.rawValue)
         }
         set {
             UserDefaults.standard.setValue(newValue, forKey: StorageKey.isNotificationTestingEnabled.rawValue)

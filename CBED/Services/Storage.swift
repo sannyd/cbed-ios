@@ -14,6 +14,8 @@ enum StorageKey: String {
     case profileInfo
     case isEnableFaceID
     case isButtonSoundEnabled
+    case isBackgroundMusicEnabled
+    case pendingLevelUpLevelID
     case isNotificationTestingEnabled
     case isAppIconTestingEnabled
     case faceIDExpireDate
@@ -72,6 +74,10 @@ struct Storage: StorageProtocol {
         let savedTheme = Storage.appTheme
         let savedFontSize = Storage.appFontSize
         let isButtonSoundEnabled = Storage.isButtonSoundEnabled
+        // V261213 — preserve the new audio / celebration state across a
+        // storage wipe, the same way the theme and sound settings are.
+        let isBackgroundMusicEnabled = Storage.isBackgroundMusicEnabled
+        let pendingLevelUpLevelID = Storage.pendingLevelUpLevelID
         let dictionary = UserDefaults.standard.dictionaryRepresentation()
         dictionary.keys.forEach { key in
             UserDefaults.standard.removeObject(forKey: key)
@@ -79,5 +85,7 @@ struct Storage: StorageProtocol {
         Storage.appTheme = savedTheme
         Storage.appFontSize = savedFontSize
         Storage.isButtonSoundEnabled = isButtonSoundEnabled
+        Storage.isBackgroundMusicEnabled = isBackgroundMusicEnabled
+        Storage.pendingLevelUpLevelID = pendingLevelUpLevelID
     }
 }

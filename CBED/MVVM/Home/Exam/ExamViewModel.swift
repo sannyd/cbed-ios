@@ -30,6 +30,10 @@ extension ExamViewModel {
         let eliminateButtonTitle: Observable<String>
         let isLoading: Observable<Bool>
         let error: Observable<Error>
+        /// V261213 — emitted every time an answer is graded, so the view
+        /// can play the "+1" / streak badge (correct) or shake the card
+        /// (wrong).
+        let answerEvaluated: Observable<QuestionEvaluationResult>
     }
 }
 
@@ -72,6 +76,9 @@ struct ExamViewModel: ViewModel {
         let sharedCurrentQuestionIndex = currentQuestionIndex.share(replay: 1)
         let currentAnswers = BehaviorRelay<[CommonCollectionViewSection<SelectableAnswer>]>(value: [])
         let saveResultTrigger = PublishRelay<Void>()
+        /// V261213 — the most recently graded answer, so the view can
+        /// react to a correct / partial / wrong outcome.
+        let answerEvaluated = PublishRelay<QuestionEvaluationResult>()
         let previousCorrectAnswers = UserDefaults.standard.value(forKey: sectionResult) as? Int ?? 0
         var correctAnswers = min(previousCorrectAnswers, maximumScore)
         var firstAttemptScores = UserDefaults.standard.array(forKey: sectionFirstAttemptScoresKey) as? [Int] ?? Array(repeating: -1, count: questions.count)
@@ -160,25 +167,43 @@ struct ExamViewModel: ViewModel {
                 
                 if awardedPoints == questionConfiguration.pointsAvailable {
                     type = .correct(points: awardedPoints)
-                    AudioFeedbackManager.shared.playIfEnabled(.correct)
+                    // V261213 — the "correct" stinger pitches up with the
+                    // consecutive-correct streak (1.0x -> 1.3x) and is
+                    // paired with a success haptic.
+                    AudioFeedbackManager.shared.playCorrectWithStreakPitch()
+                    AudioFeedbackManager.shared.playHaptic(.success)
                 } else if awardedPoints > 0 {
                     type = .partial(points: awardedPoints)
-                    AudioFeedbackManager.shared.playIfEnabled(.correct)
+                    // V261213 — a partial gets its OWN chime (and a
+                    // warning haptic) instead of reusing the correct bell.
+                    AudioFeedbackManager.shared.playIfEnabled(.partial)
+                    AudioFeedbackManager.shared.playHaptic(.warning)
+                    AudioFeedbackManager.shared.resetStreak()
                 } else {
                     type = .wrong(points: 0)
                     AudioFeedbackManager.shared.playIfEnabled(.incorrect)
+                    AudioFeedbackManager.shared.playHaptic(.error)
+                    AudioFeedbackManager.shared.resetStreak()
                 }
             } else {
                 let isCorrect = selectedAnswers.first?.answer.isCorrect ?? false
                 awardedPoints = isCorrect ? 1 : 0
                 type = isCorrect ? .correct(points: awardedPoints) : .wrong(points: 0)
-                AudioFeedbackManager.shared.playIfEnabled(isCorrect ? .correct : .incorrect)
+                if isCorrect {
+                    AudioFeedbackManager.shared.playCorrectWithStreakPitch()
+                    AudioFeedbackManager.shared.playHaptic(.success)
+                } else {
+                    AudioFeedbackManager.shared.playIfEnabled(.incorrect)
+                    AudioFeedbackManager.shared.playHaptic(.error)
+                    AudioFeedbackManager.shared.resetStreak()
+                }
             }
             
             return QuestionEvaluationResult(type: type,
                                             description: explanationText(for: answers,
                                                                          selectedAnswers: selectedAnswers,
-                                                                         questionConfiguration: questionConfiguration))
+                                                                         questionConfiguration: questionConfiguration),
+                                            streak: AudioFeedbackManager.shared.currentStreak)
         }
         
         UserDefaults.standard.setValue(Date(), forKey: sectionStartTime)
@@ -381,6 +406,22 @@ struct ExamViewModel: ViewModel {
         
         saveResultTrigger
             .map { (correctAnswers, maximumScore) }
+            // V261213 — record a pending level-up celebration when the
+            // section was graded >= 90%, which is the same threshold the
+            // backend uses to advance the student's section pointer.
+            //
+            // The pointer itself lives on the server, so the app cannot
+            // observe the unlock happening. Instead we stash the level id
+            // and let the LEVEL screens fire the fanfare + confetti the
+            // next time the student looks at them -- which is exactly
+            // where the newly unlocked content becomes visible.
+            .do(onNext: { correct, maximum in
+                guard maximum > 0 else { return }
+                let percentage = Double(correct) / Double(maximum) * 100
+                if percentage >= 90 {
+                    Storage.pendingLevelUpLevelID = level.id
+                }
+            })
             // V261125.1 — `flatMapFirst`, not `flatMapLatest`.
             //
             // `flatMapLatest` DISPOSES the previous inner observable the
@@ -492,7 +533,10 @@ struct ExamViewModel: ViewModel {
             }
             .unwrap()
             .subscribe(onNext: { answers in
-                AudioFeedbackManager.shared.playButtonTapIfEnabled()
+                // V261213 — a distinct "option pick" click when the student
+                // selects an answer (separate from the generic button tap,
+                // which the swizzle already handled).
+                AudioFeedbackManager.shared.playIfEnabled(.select)
                 currentSelectedAnswers.accept(selectedIndexPaths(from: answers))
                 let focusedIndexPath = currentFocusedAnswer.value
                 let nextFocusedAnswer: IndexPath?
@@ -527,6 +571,9 @@ struct ExamViewModel: ViewModel {
             .asDriverOnErrorJustComplete()
             .delay(.milliseconds(100))
             .drive(onNext: { result, shouldUseContinueButtonTitle, explainationLink in
+                // V261213 — publish the graded result so the view can
+                // render the "+1" / streak badge or the wrong-answer shake.
+                answerEvaluated.accept(result)
                 navigator.presentAnswerResult(result: result,
                                               level: level,
                                               explainationLink: explainationLink,
@@ -591,7 +638,8 @@ struct ExamViewModel: ViewModel {
                       isDisableCheckAnswer: isDisableCheckAnswer,
                       eliminateButtonTitle: eliminateButtonTitle.asObservable(),
                       isLoading: activityIndicator.asObservable(),
-                      error: errorTracker.asObservable())
+                      error: errorTracker.asObservable(),
+                      answerEvaluated: answerEvaluated.asObservable())
     }
 
     private func questionConfiguration(for question: QuestionM) -> QuestionConfiguration {

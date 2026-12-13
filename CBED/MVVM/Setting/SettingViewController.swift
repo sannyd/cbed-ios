@@ -110,6 +110,10 @@ final class SettingViewController: UIViewController {
     @IBOutlet weak var buttonEdit: UIButton!
     @IBOutlet weak var faceIDSwitch: UISwitch!
     @IBOutlet weak var soundEffectsSwitch: UISwitch!
+    /// V261213 — the "Background music" switch, directly below the
+    /// "Sound effects" switch in Setting.storyboard. Gates the ambient
+    /// study loop (`bgm_focus.m4a`).
+    @IBOutlet weak var backgroundMusicSwitch: UISwitch!
     @IBOutlet weak var appearanceSegmentedControl: UISegmentedControl!
     @IBOutlet weak var fontSizeTextfield: UITextField!
     @IBOutlet weak var examLocationMenu: SwiftyMenu!
@@ -150,6 +154,7 @@ final class SettingViewController: UIViewController {
         configurePickerTextField(fontSizeTextfield, inputView: fontSizePickerView)
         profileImageView.setRoundShape()
         soundEffectsSwitch.isOn = Storage.isButtonSoundEnabled
+        backgroundMusicSwitch.isOn = Storage.isBackgroundMusicEnabled
         appearanceSegmentedControl.selectedSegmentIndex = Storage.appTheme.rawValue
         fontSizeTextfield.text = Storage.appFontSize.title
         fontSizeTextfield.applyAppFontScaling()
@@ -167,11 +172,11 @@ final class SettingViewController: UIViewController {
     ///
     /// Read dynamically from `Bundle.main.infoDictionary` so the displayed
     /// value can never drift from the shipped binary. The fallback literals
-    /// match the V261209 release (marketing 261209, build 1) and are
+    /// match the V261213 release (marketing 261213, build 1) and are
     /// only used if the bundle keys are somehow absent.
     private func configureVersionLabel() {
         let info = Bundle.main.infoDictionary
-        let appVersion = info?["CFBundleShortVersionString"] as? String ?? "261209"
+        let appVersion = info?["CFBundleShortVersionString"] as? String ?? "261213"
         let buildVersion = info?["CFBundleVersion"] as? String ?? "1"
         labelVersion.text = "Version \(appVersion) (\(buildVersion))"
     }
@@ -488,6 +493,16 @@ final class SettingViewController: UIViewController {
             .skip(1)
             .subscribe(onNext: { isEnabled in
                 Storage.isButtonSoundEnabled = isEnabled
+            }),
+         backgroundMusicSwitch
+            .rx
+            .isOn
+            .skip(1)
+            .subscribe(onNext: { isEnabled in
+                // V261213 — start / pause the ambient loop IMMEDIATELY so
+                // the student hears the change without leaving Settings.
+                Storage.isBackgroundMusicEnabled = isEnabled
+                AudioFeedbackManager.shared.applyBackgroundMusicPreference()
             }),
          appearanceSegmentedControl
             .rx

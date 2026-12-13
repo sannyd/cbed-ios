@@ -83,6 +83,8 @@ final class ResultViewController: UIViewController {
                 switch type {
                 case .pass:
                     AudioFeedbackManager.shared.playIfEnabled(.pass)
+                    // V261213 — a success haptic on the pass screen.
+                    AudioFeedbackManager.shared.playHaptic(.success)
                     self?.confettiView.startConfetti()
                     self?.buttonTakeNewTest.isHidden = false
                     self?.buttonTryAgain.isHidden = true
@@ -94,6 +96,9 @@ final class ResultViewController: UIViewController {
                     
                     let correctPercentage = Double(type.result.correct ?? 1) / Double(type.result.total ?? 0) * 100
                     if correctPercentage <= 30 {
+                        // V261213 — a warning haptic for the "Slow Down"
+                        // speed bump.
+                        AudioFeedbackManager.shared.playHaptic(.warning)
                         let alertVC = CustomAlertView()
                         let title = "Slow Down"
                         let buttonTitle = "OK"
