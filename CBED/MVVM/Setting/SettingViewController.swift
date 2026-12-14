@@ -140,10 +140,6 @@ final class SettingViewController: UIViewController {
     var disposeBag = DisposeBag()
     private var codeMenuAttributes = SwiftyMenuAttributes()
     private let dropDownOptionsDataSource = ExamLocation.selectableLocations
-    /// rootView → parent.safeAreaLayoutGuide pinning, installed lazily
-    /// inside `viewWillLayoutSubviews` once `view.superview` is non-nil.
-    /// Tracked so we install exactly once per Settings-instance lifetime.
-    private var rootViewConstraints: [NSLayoutConstraint] = []
     
     private let essayPickerView = UIPickerView()
     private let mptPickerView = UIPickerView()
@@ -208,7 +204,18 @@ final class SettingViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        navigationController?.navigationBar.isHidden = true
+        // V261215 FIX: hide the nav bar through the navigation
+        // controller's API.
+        //
+        // Setting `navigationBar.isHidden` DIRECTLY desynchronises the
+        // navigation controller's internal "is the bar hidden" state
+        // from what the controller believes. The controller keeps
+        // animating the bar as if it were still visible, and the
+        // desync can leave a push/pop transition wedged with a
+        // `transitionCoordinator` that never clears -- which makes the
+        // next pop a no-op and strands the student on the pushed
+        // screen.
+        navigationController?.setNavigationBarHidden(true, animated: false)
         buttonLogout.isHidden = !IsEnableLogin
         buttonEdit.isHidden = !IsEnableLogin
         
@@ -258,13 +265,35 @@ final class SettingViewController: UIViewController {
 
         avatarStyleRow = row
 
-        // Insert directly below the "Exam location" menu when we can
-        // find it; otherwise append at the end of the stack.
-        guard let stack = examLocationMenu.superview as? UIStackView else {
-            return
+        // V261215 FIX: the row never appeared on device.
+        //
+        // The old code did:
+        //
+        //     guard let stack = examLocationMenu.superview as? UIStackView
+        //
+        // but in `Setting.storyboard` the exam-location menu
+        // (`kzG-45-Xwk`, a `SwiftyMenu`) is a direct child of the
+        // scene's ROOT VIEW — its superview is a `UIView`, never a
+        // `UIStackView`. The cast always failed and the guard returned
+        // early, so the "Change Avatar Style" row was never added to
+        // any hierarchy.
+        //
+        // The Settings screen's rows are NOT in a stack: they are
+        // individually constrained to the root view. A row added to a
+        // stack would therefore have no layout at all. Instead, the
+        // row is added to the root view and pinned to the exam-location
+        // menu, exactly like the storyboard's own rows are.
+        //
+        // Pinning below the exam-location menu keeps the two
+        // personalisation settings together and pushes the rows below
+        // (the face-id row) down, which is the same chain the
+        // storyboard uses for its own rows.
+        view.addSubview(row)
+        row.snp.makeConstraints { make in
+            make.leading.equalTo(examLocationMenu.snp.leading)
+            make.trailing.equalTo(examLocationMenu.snp.trailing)
+            make.top.equalTo(examLocationMenu.snp.bottom).offset(12)
         }
-        let index = stack.arrangedSubviews.firstIndex(of: examLocationMenu).map { $0 + 1 } ?? 0
-        stack.insertArrangedSubview(row, at: index)
     }
 
     private static let avatarStyleValueTag = 9_261_501
@@ -376,6 +405,64 @@ final class SettingViewController: UIViewController {
     
     // MARK: - Methods
 
+    private func configureScrollableLayout() {
+        let storyboardView = view!
+        let designHeight = max(storyboardView.bounds.height, 896)
+
+        let rootView = UIView(frame: .zero)
+        rootView.backgroundColor = storyboardView.backgroundColor
+
+        let scrollView = UIScrollView()
+        scrollView.alwaysBounceVertical = true
+        scrollView.keyboardDismissMode = .interactive
+        scrollView.backgroundColor = storyboardView.backgroundColor
+
+        storyboardView.translatesAutoresizingMaskIntoConstraints = false
+        self.view = rootView
+        rootView.addSubview(scrollView)
+        scrollView.addSubview(storyboardView)
+
+        // V261215 FIX: the root view is SIZED BY UIKIT, not by a
+        // constraint pinned to `view.superview`.
+        //
+        // The old code installed the root view's constraints from
+        // `viewWillLayoutSubviews`, using `view?.superview` as the
+        // parent. During a push / pop that superview is UIKit's
+        // temporary `UITransitionView` -- NOT the real container. The
+        // root view was therefore pinned to a transition view that is
+        // mid-animation and about to be torn down, and the constraint
+        // was never re-installed (the guard is "install once"). The
+        // result on device:
+        //
+        //   * the Settings view collapsed to a 236x0 frame, so the
+        //     screen rendered BLANK after the student came back from
+        //     Edit Profile -- the "black screen";
+        //   * the navigation controller's `transitionCoordinator` never
+        //     cleared, because the transition it was driving had a
+        //     child view with contradictory geometry. UIKit ignores a
+        //     pop issued while a transition is active, so the top-left
+        //     back arrow appeared to do NOTHING.
+        //
+        // Letting UIKit own the VC's root view frame (it sizes it to
+        // the container's bounds) removes the dependency on whichever
+        // view happens to be the superview at the time.
+        scrollView.snp.makeConstraints { make in
+            make.edges.equalTo(rootView.safeAreaLayoutGuide)
+        }
+
+        // The storyboard's own content is laid out inside the scroll
+        // view's CONTENT guide, with its width pinned to the scroll
+        // view's FRAME guide so it tracks the real screen width.
+        NSLayoutConstraint.activate([
+            storyboardView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
+            storyboardView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
+            storyboardView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
+            storyboardView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
+            storyboardView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
+            storyboardView.heightAnchor.constraint(greaterThanOrEqualToConstant: designHeight)
+        ])
+    }
+
     /// Wrap the storyboard's root view in a UIScrollView so the Settings
     /// screen can scroll vertically when the content (font-size rows, exam
     /// location picker, face-id row, etc.) exceeds the screen height.
@@ -397,86 +484,11 @@ final class SettingViewController: UIViewController {
     /// Fix: use `CGRect.zero` for the rootView frame and pin rootView to
     /// its parent's edges via Auto Layout. This way the layout tracks the
     /// actual screen size on every device.
-    private func configureScrollableLayout() {
-        let storyboardView = view!
-        let designHeight = max(storyboardView.bounds.height, 896)
-
-        let rootView = UIView(frame: .zero)
-        rootView.backgroundColor = storyboardView.backgroundColor
-        rootView.translatesAutoresizingMaskIntoConstraints = false
-
-        let scrollView = UIScrollView()
-        scrollView.alwaysBounceVertical = true
-        scrollView.keyboardDismissMode = .interactive
-        scrollView.backgroundColor = storyboardView.backgroundColor
-        scrollView.translatesAutoresizingMaskIntoConstraints = false
-
-        storyboardView.translatesAutoresizingMaskIntoConstraints = false
-        self.view = rootView
-        rootView.addSubview(scrollView)
-        scrollView.addSubview(storyboardView)
-
-        // NB: do NOT install rootView-to-parent constraints here.
-        //
-        // After `self.view = rootView`, UIKit may not have inserted
-        // rootView into its superview synchronously — calling
-        // `rootView.superview` immediately often returns nil. Pinning
-        // rootView to `parent.topAnchor` here also breaks the parent's
-        // own auto-layout (the previous code path set
-        // `parent.translatesAutoresizingMaskIntoConstraints = false`,
-        // which is unsafe to do from a child view controller).
-        //
-        // Instead, install the rootView-to-superview pinning in
-        // `installRootViewConstraintsIfNeeded()` (called from
-        // `viewWillLayoutSubviews`), where superview is guaranteed to be
-        // set AND we never touch the parent's translatesAutoresizingMaskIntoConstraints.
-        rootViewConstraints = []
-
-        // These constraints don't depend on `rootView.superview`, so they
-        // can still be installed eagerly.
-        NSLayoutConstraint.activate([
-            scrollView.topAnchor.constraint(equalTo: rootView.topAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: rootView.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: rootView.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: rootView.bottomAnchor),
-
-            storyboardView.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
-            storyboardView.leadingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.leadingAnchor),
-            storyboardView.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
-            storyboardView.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
-            storyboardView.widthAnchor.constraint(equalTo: scrollView.frameLayoutGuide.widthAnchor),
-            storyboardView.heightAnchor.constraint(greaterThanOrEqualToConstant: designHeight)
-        ])
-    }
-
     /// Install rootView → superview constraints once superview is
     /// guaranteed to be non-nil. Uses the parent's `safeAreaLayoutGuide`
     /// so the scrollable content respects the tab bar / status bar /
     /// home-indicator insets — pinning to the raw edges previously made
     /// the last rows sit underneath the tab bar.
-    private func installRootViewConstraintsIfNeeded() {
-        guard rootViewConstraints.isEmpty,
-              let parent = view?.superview else {
-            return
-        }
-        // Install rootView pinned to parent's safe area so content
-        // never bleeds behind the tab bar / home indicator.
-        let guide = parent.safeAreaLayoutGuide
-        let cs = [
-            view!.topAnchor.constraint(equalTo: guide.topAnchor),
-            view!.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-            view!.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
-            view!.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
-        ]
-        NSLayoutConstraint.activate(cs)
-        rootViewConstraints = cs
-    }
-
-    override func viewWillLayoutSubviews() {
-        super.viewWillLayoutSubviews()
-        installRootViewConstraintsIfNeeded()
-    }
-    
     func bindViewModel() {
         let essayStart = BehaviorSubject<Int>(value: 0)
         let mptStart = PublishSubject<Int>()

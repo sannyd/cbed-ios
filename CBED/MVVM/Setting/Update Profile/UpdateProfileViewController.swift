@@ -31,6 +31,36 @@ final class UpdateProfileViewController: UIViewController {
     
     // MARK: - Life Cycle
     
+    // MARK: - Life Cycle
+
+    /// V261215 — keep the navigation bar hidden, through the API.
+    ///
+    /// This scene draws its OWN header: a black top-left back arrow
+    /// (`Ns2-hq-Yyz`, inside the `CustomBorderView` `kUF-R4-wrK`) with
+    /// the "Edit Account" title beside it. The system navigation bar
+    /// is therefore HIDDEN on this screen -- showing it would put a
+    /// SECOND back arrow on screen, the bar's "< Back" item directly
+    /// above the scene's own arrow.
+    ///
+    /// The fix that matters is the API: the bar used to be hidden by
+    /// mutating `navigationBar.isHidden` DIRECTLY, which desynchronises
+    /// the navigation controller's internal "is the bar hidden" state
+    /// from what the controller believes. The controller then keeps
+    /// animating the bar as if it were still visible, and the desync
+    /// can leave a push/pop transition wedged with a
+    /// `transitionCoordinator` that never clears -- which makes UIKit
+    /// IGNORE the next `popViewController`, so the top-left back arrow
+    /// silently does nothing and the student is stranded on a screen
+    /// that looks broken.
+    ///
+    /// `setNavigationBarHidden(_:animated:)` keeps the controller's
+    /// state correct. It is NOT animated, so it cannot race with the
+    /// transition that is bringing this screen on screen.
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: false)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         profileImageView.setRoundShape()
@@ -66,6 +96,70 @@ final class UpdateProfileViewController: UIViewController {
     }
     
     // MARK: - Methods
+    
+    /// V261215 — the top-left back arrow.
+    ///
+    /// This screen is normally PUSHED onto the Settings navigation
+    /// stack, but the same storyboard scene can also be presented
+    /// MODALLY (a nav controller of its own, for example). A single
+    /// `popViewController` is wrong for the modal case: the modal's
+    /// nav controller has nothing to pop back to, so the pop is a
+    /// no-op and the student is stranded on a screen whose back arrow
+    /// does nothing -- which reads as a black screen.
+    ///
+    /// So: if this VC was presented modally, DISMISS it. Otherwise pop
+    /// the navigation stack, but only when there is something to pop
+    /// back to -- popping the last VC would leave an empty navigation
+    /// controller (a blank screen with no way back).
+    private func dismissOrPop() {
+        // V261215 — if a navigation transition is still in flight, UIKit
+        // IGNORES a `popViewController` issued right now and drops it
+        // silently. That is the "the top-left back arrow does nothing"
+        // symptom: the pop never happens and the student is stranded on
+        // a screen whose arrow is dead.
+        //
+        // So wait for the in-flight transition to finish, then pop.
+        if let coordinator = navigationController?.transitionCoordinator,
+           coordinator.isAnimated {
+            coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                self?.performBackAction()
+            }
+            return
+        }
+
+        performBackAction()
+    }
+
+    /// The actual back action, once no transition is in flight.
+    private func performBackAction() {
+        // 1. This VC was presented modally on its own.
+        if presentingViewController != nil {
+            dismiss(animated: true)
+            return
+        }
+
+        // 2. This VC lives inside a nav controller THAT was presented
+        //    modally. `self.presentingViewController` is nil in this
+        //    case -- the NAV CONTROLLER is the presented one -- so the
+        //    nav controller is what has to be dismissed.
+        if let nav = navigationController, nav.presentingViewController != nil {
+            nav.dismiss(animated: true)
+            return
+        }
+
+        // 3. Pushed onto the app's own nav stack: pop, but only when
+        //    there is something to pop back to. Popping the last VC
+        //    would leave an empty navigation controller -- a blank
+        //    screen with no way back.
+        if let nav = navigationController, nav.viewControllers.count > 1 {
+            nav.popViewController(animated: true)
+            return
+        }
+
+        // 4. Nothing to go back to. Do nothing rather than leave the
+        //    student on a screen with a dead back arrow.
+        print("[UpdateProfile] back tapped but there is nothing to pop or dismiss")
+    }
     
     func bindViewModel() {
         let profileImageTrigger = profileImageView
@@ -126,7 +220,7 @@ final class UpdateProfileViewController: UIViewController {
             .rxButtonTapped
             .asDriverOnErrorJustComplete()
             .drive(onNext: { [weak self] _ in
-                self?.navigationController?.popViewController(animated: true)
+                self?.dismissOrPop()
             })]
             .forEach { $0.disposed(by: disposeBag) }
     }

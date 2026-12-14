@@ -157,6 +157,19 @@ struct RoadProgress {
     static let totalStones = 56
     static let stonesPerZone = 8
 
+    /// V261215 — the zero state.
+    ///
+    /// The banner must render BEFORE the `/sections/?level=5` request
+    /// comes back, and it must still render if that request FAILS. An
+    /// empty road gives the banner a valid `0/56` progress, the first
+    /// rank, and a valid active stone, so the view never has to guard
+    /// against a missing progress object.
+    static let empty = RoadProgress(stones: [],
+                                    zones: [],
+                                    completedCount: 0,
+                                    earnedRank: .firstYearStudent,
+                                    targetRank: .firstYearStudent)
+
     /// The stone the student is currently on.
     var activeStone: RoadStone? {
         stones.first(where: { $0.isActive })

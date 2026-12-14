@@ -39,7 +39,9 @@ class LoginViewController: UIViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        navigationController?.navigationBar.isHidden = true
+        // V261215 — hide via the navigation controller's API, without
+        // animation, so it cannot race with the tab-switch transition.
+        navigationController?.setNavigationBarHidden(true, animated: false)
         applyScreenStyling()
     }
     

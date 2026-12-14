@@ -80,9 +80,28 @@ class TabBarViewController: UITabBarController {
         settingVC.viewModel = .init(useCase: SettingUseCase(), navigator: SettingNavigator(navigationController: settingNav))
         
         viewControllers = [levelNav, scoreboardNav, settingNav]
-        addChild(levelNav)
-        addChild(scoreboardNav)
-        addChild(settingNav)
+        // V261215 FIX: no `addChild` here.
+        //
+        // `UITabBarController` already adopts each VC in
+        // `viewControllers` as its own child. Calling `addChild` on
+        // them a SECOND time put each nav controller into
+        // `tabBar.children` twice and re-parented it.
+        //
+        // Duplicate child containment corrupts the tab bar
+        // controller's frame maths when it resizes its children --
+        // which it does whenever a pushed VC sets
+        // `hidesBottomBarWhenPushed = YES` and the bar animates away.
+        // The transition then never completes, so
+        // `navigationController.transitionCoordinator` stays non-nil
+        // forever, and UIKit IGNORES every `popViewController` issued
+        // while a transition is "in flight".
+        //
+        // The symptom was the Edit Profile screen's top-left back
+        // arrow doing NOTHING: the pop was dropped on the floor and
+        // the student was stranded on a screen that looked broken.
+        //
+        // Setting `viewControllers` is the documented way to give a
+        // tab bar controller its children; `addChild` is redundant.
         tabBar.isTranslucent = false
         
         let tabBarHomeItem = UITabBarItem(title: "Home", image: #imageLiteral(resourceName: "img_deselected_home").withRenderingMode(.alwaysOriginal), selectedImage: #imageLiteral(resourceName: "img_selected_home"))

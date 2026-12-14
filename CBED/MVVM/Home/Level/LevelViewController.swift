@@ -48,28 +48,60 @@ final class LevelViewController: UIViewController {
         updateSearchTitle()
     }
 
-    /// V261215 — add the Road to Esquire banner and pin it between the
-    /// search field and the level list.
+    /// V261215 — add the Road to Esquire banner and pin it above the
+    /// level list.
     ///
-    /// The banner is inserted INTO the existing vertical stack (the one
-    /// that already holds the search field and the collection view), so
-    /// the stack owns the layout. Pinning it over the collection view
-    /// instead would cover the first level card.
+    /// V261215 FIX: the banner never appeared on device because this
+    /// method looked for the WRONG container.
+    ///
+    /// The old code did:
+    ///
+    ///     guard let stack = searchView.superview as? UIStackView
+    ///
+    /// but in `Home.storyboard` the search view (`PZK-vt-x6n`) is a
+    /// plain `UIView` sitting DIRECTLY in the scene's root view — its
+    /// superview is a `UIView`, never a `UIStackView`. The cast
+    /// therefore always failed, the guard returned early, and the
+    /// banner was never added to ANY hierarchy. That is why nothing
+    /// appeared on device even though the code looked correct.
+    ///
+    /// The real vertical container is the scene's root stack
+    /// (`zPP-vO-nRl`), whose arranged subviews are `containerView`
+    /// (the level list) and `unlockView` (the bottom promo strip).
+    /// The banner goes in as the FIRST arranged subview, which puts it
+    /// directly under the gradient header and above the level list.
+    ///
+    /// The container is found by WALKING the hierarchy rather than by
+    /// a hard-coded view id, so a storyboard re-layout cannot silently
+    /// break it again: the first vertical stack that already contains
+    /// `containerView` is the one that owns the level list.
     private func setupRoadBanner() {
         roadBanner.onTap = { [weak self] in
             self?.presentRoadToEsquire()
         }
 
-        guard let stack = searchView.superview as? UIStackView else {
+        guard let stack = view.findLevelStackView(containing: containerView) else {
+            // Do NOT fail silently: log it, because a missing banner
+            // is invisible in the UI and would be mistaken for a data
+            // problem.
+            print("[RoadToEsquire] ERROR: could not find the Home level stack view; the banner will not be shown")
             return
         }
 
-        // Index 0 is the search view; the banner goes directly below it.
-        let index = stack.arrangedSubviews.firstIndex(of: searchView).map { $0 + 1 } ?? 0
-        stack.insertArrangedSubview(roadBanner, at: index)
+        // Insert at the TOP so the banner sits between the gradient
+        // header and the first level card.
+        stack.insertArrangedSubview(roadBanner, at: 0)
         roadBanner.snp.makeConstraints { make in
             make.height.equalTo(66)
         }
+
+        // V261215 FIX: the banner must be VISIBLE IMMEDIATELY, with
+        // the default `.neutral` silhouette, before (and even if) the
+        // `/sections/?level=5` request comes back. Previously the
+        // banner was only configured from the async loader's success
+        // handler, so it rendered empty until the network answered and
+        // stayed empty forever if the request failed.
+        roadBanner.configure(progress: RoadProgress.empty, style: Storage.resolvedAvatarStyle)
     }
 
     /// V261215 — refresh the banner's avatar and progress.
@@ -81,6 +113,17 @@ final class LevelViewController: UIViewController {
             .load()
             .subscribe(onSuccess: { [weak self] progress in
                 self?.roadBanner.configure(progress: progress,
+                                           style: Storage.resolvedAvatarStyle)
+            }, onFailure: { [weak self] error in
+                // V261215 — the banner is VISIBLE from the moment it is
+                // added, so a failed request must not leave a stale or
+                // empty banner on screen: fall back to the zero road.
+                //
+                // Before this, the banner was only ever configured from
+                // the SUCCESS handler, so a failed (or unauthenticated)
+                // request left it showing whatever it had — nothing.
+                print("[RoadToEsquire] banner load failed: \(error)")
+                self?.roadBanner.configure(progress: RoadProgress.empty,
                                            style: Storage.resolvedAvatarStyle)
             })
             .disposed(by: roadBannerDisposeBag)
@@ -99,7 +142,17 @@ final class LevelViewController: UIViewController {
     
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        navigationController?.navigationBar.isHidden = true
+        // V261215 — hide the nav bar through the navigation
+        // controller's API and WITHOUT animation.
+        //
+        // Setting `navigationBar.isHidden` directly desynchronises the
+        // controller's internal state, and animating the change can
+        // race with the tab bar's own tab-switch transition: an
+        // interrupted animation leaves the navigation controller with a
+        // `transitionCoordinator` that never clears, and UIKit then
+        // IGNORES every subsequent pop. That is what made the Edit
+        // Profile back arrow look dead.
+        navigationController?.setNavigationBarHidden(true, animated: false)
 
         searchView.isHidden = !IsEnableLogin
         updateSearchTitle()
@@ -107,6 +160,11 @@ final class LevelViewController: UIViewController {
         // V261215 — refresh the Road to Esquire banner every time Home
         // appears, so the progress is current after a drill.
         refreshRoadBanner()
+
+        // V261215 — the avatar style can change in Settings while Home
+        // is off screen, so re-render the banner with the current
+        // style on every appearance.
+        roadBanner.setStyle(Storage.resolvedAvatarStyle)
 
         // V11.1.11: force the level collection view to lay out its
         // (already-rendered) cells before appearing. Without this, the
@@ -301,5 +359,40 @@ class GradientBackgroundView: UIView {
     
     override open class var layerClass: AnyClass {
         return CAGradientLayer.classForCoder()
+    }
+}
+
+// MARK: - V261215: view tree helpers
+
+private extension UIView {
+    /// Find the vertical stack that owns `target`.
+    ///
+    /// V261215 — used to place the Road to Esquire banner on the Home
+    /// screen. The Home scene's root view holds a vertical stack whose
+    /// arranged subviews are the level list and the bottom promo strip.
+    /// Finding it by CONTENT (does this stack contain the level list?)
+    /// rather than by a hard-coded storyboard view id means a
+    /// storyboard re-layout cannot silently break the banner again.
+    func findLevelStackView(containing target: UIView) -> UIStackView? {
+        // Breadth-first: prefer the SHALLOWEST stack that contains the
+        // target, because the deeper stacks here are the row stacks
+        // inside each level card.
+        var queue: [UIView] = [self]
+        var best: UIStackView?
+
+        while !queue.isEmpty {
+            let current = queue.removeFirst()
+
+            if let stack = current as? UIStackView,
+               stack.axis == .vertical,
+               stack.arrangedSubviews.contains(target),
+               best == nil {
+                best = stack
+            }
+
+            queue.append(contentsOf: current.subviews)
+        }
+
+        return best
     }
 }

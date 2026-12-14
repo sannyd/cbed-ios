@@ -34,6 +34,11 @@ final class RoadToEsquireBannerView: UIView {
 
     private var progressWidthConstraint: Constraint?
 
+    /// V261215 — the last rendered state, kept so the banner can
+    /// re-render with a new avatar style without refetching the road.
+    private var currentProgress: RoadProgress = .empty
+    private var currentStyle: AvatarStyle = .neutral
+
     // MARK: - Init
 
     override init(frame: CGRect) {
@@ -52,6 +57,11 @@ final class RoadToEsquireBannerView: UIView {
         backgroundColor = UIColor(named: "Cell Color") ?? .secondarySystemBackground
         layer.cornerRadius = 16
         layer.cornerCurve = .continuous
+
+        // V261215 — the banner must never be invisible: `isHidden` and
+        // a zero alpha would leave a blank strip on Home.
+        isHidden = false
+        alpha = 1
 
         let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
         addGestureRecognizer(tap)
@@ -144,6 +154,9 @@ final class RoadToEsquireBannerView: UIView {
     ///   - progress: the computed road state.
     ///   - style: the student's chosen avatar style.
     func configure(progress: RoadProgress, style: AvatarStyle) {
+        currentProgress = progress
+        currentStyle = style
+
         // The mini avatar shows the rank the student is WORKING TOWARD,
         // so the banner reflects where they are going, not just where
         // they have been.
@@ -151,13 +164,41 @@ final class RoadToEsquireBannerView: UIView {
         rankLabel.text = progress.targetRank.title
         countLabel.text = "\(progress.completedCount)/\(RoadProgress.totalStones)"
 
-        let fraction = progress.progressFraction
-        progressWidthConstraint?.update(offset: 0)
-        layoutIfNeeded()
+        updateProgressBar(fraction: progress.progressFraction)
+    }
 
+    /// V261215 — re-render the banner with a new avatar style.
+    ///
+    /// The student can change their style in Settings while Home is off
+    /// screen; without this the banner would keep showing the old
+    /// silhouette until the next network round-trip.
+    func setStyle(_ style: AvatarStyle) {
+        guard style != currentStyle else { return }
+        currentStyle = style
+        avatarImageView.image = currentProgress.targetRank.image(style: style)
+    }
+
+    /// Size the progress fill.
+    ///
+    /// The track's width is only known AFTER layout, so the fill is
+    /// recomputed in `layoutSubviews` as well. Sizing it once at
+    /// configure time leaves the bar empty on the first paint, because
+    /// `progressTrack.bounds` is still zero.
+    private func updateProgressBar(fraction: CGFloat) {
+        let clamped = max(0, min(1, fraction))
         let trackWidth = progressTrack.bounds.width
-        let fillWidth = trackWidth * max(0, min(1, fraction))
-        progressWidthConstraint?.update(offset: fillWidth)
+        guard trackWidth > 0 else {
+            // Not laid out yet: `layoutSubviews` will call us again.
+            progressWidthConstraint?.update(offset: 0)
+            return
+        }
+        progressWidthConstraint?.update(offset: trackWidth * clamped)
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // The track's width is only known here.
+        updateProgressBar(fraction: currentProgress.progressFraction)
     }
 
     // MARK: - Actions
