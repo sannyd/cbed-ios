@@ -27,6 +27,11 @@ final class LevelViewController: UIViewController {
     
     private var collectionView: CommonCollectionView<CommonCollectionViewSection<LevelM>, LevelCell>!
     private var hasShownMPRESubscriberWarning = false
+
+    /// V261215 — the "Road to Esquire" progress banner, pinned above
+    /// the level list.
+    private let roadBanner = RoadToEsquireBannerView()
+    private let roadBannerDisposeBag = DisposeBag()
     
     // MARK: - Life Cycle
     
@@ -36,10 +41,56 @@ final class LevelViewController: UIViewController {
 
         setupCollectionView()
         setupGradientView()
+        setupRoadBanner()
         bindViewModel()
         
         searchView.setCornerRadius(radius: 20)
         updateSearchTitle()
+    }
+
+    /// V261215 — add the Road to Esquire banner and pin it between the
+    /// search field and the level list.
+    ///
+    /// The banner is inserted INTO the existing vertical stack (the one
+    /// that already holds the search field and the collection view), so
+    /// the stack owns the layout. Pinning it over the collection view
+    /// instead would cover the first level card.
+    private func setupRoadBanner() {
+        roadBanner.onTap = { [weak self] in
+            self?.presentRoadToEsquire()
+        }
+
+        guard let stack = searchView.superview as? UIStackView else {
+            return
+        }
+
+        // Index 0 is the search view; the banner goes directly below it.
+        let index = stack.arrangedSubviews.firstIndex(of: searchView).map { $0 + 1 } ?? 0
+        stack.insertArrangedSubview(roadBanner, at: index)
+        roadBanner.snp.makeConstraints { make in
+            make.height.equalTo(66)
+        }
+    }
+
+    /// V261215 — refresh the banner's avatar and progress.
+    ///
+    /// The banner uses the SAME loader as the map screen, so the two
+    /// can never disagree about how far the student has got.
+    private func refreshRoadBanner() {
+        RoadProgressLoader(useCase: SectionsUseCase())
+            .load()
+            .subscribe(onSuccess: { [weak self] progress in
+                self?.roadBanner.configure(progress: progress,
+                                           style: Storage.resolvedAvatarStyle)
+            })
+            .disposed(by: roadBannerDisposeBag)
+    }
+
+    /// V261215 — open the Road to Esquire map.
+    private func presentRoadToEsquire() {
+        let navigator = RoadToEsquireNavigator(navigationController: navigationController ?? UINavigationController(),
+                                              useCase: SectionsUseCase())
+        navigator.openRoadToEsquire()
     }
     
     override func viewDidLayoutSubviews() {
@@ -52,6 +103,10 @@ final class LevelViewController: UIViewController {
 
         searchView.isHidden = !IsEnableLogin
         updateSearchTitle()
+
+        // V261215 — refresh the Road to Esquire banner every time Home
+        // appears, so the progress is current after a drill.
+        refreshRoadBanner()
 
         // V11.1.11: force the level collection view to lay out its
         // (already-rendered) cells before appearing. Without this, the

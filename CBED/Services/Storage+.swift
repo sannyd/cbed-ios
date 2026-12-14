@@ -174,6 +174,59 @@ extension Storage {
         }
     }
 
+    /// V261215 — the student's chosen "Road to Esquire" avatar
+    /// silhouette (feminine / masculine / neutral).
+    ///
+    /// Stored as a raw String in UserDefaults. `nil` means the student
+    /// has NOT chosen yet — which is what drives the first-visit
+    /// picker. Once chosen it is always set, so the getter never
+    /// returns nil and the rest of the app can rely on a concrete
+    /// style.
+    static var avatarStyle: AvatarStyle? {
+        get {
+            let value = UserDefaults.standard.object(forKey: StorageKey.avatarStyle.rawValue)
+            guard let raw = value as? String else { return nil }
+            return AvatarStyle(rawValue: raw)
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.setValue(newValue.rawValue,
+                                              forKey: StorageKey.avatarStyle.rawValue)
+            } else {
+                UserDefaults.standard.removeObject(forKey: StorageKey.avatarStyle.rawValue)
+            }
+        }
+    }
+
+    /// The chosen avatar style, defaulting to `.neutral` when the
+    /// student has not picked one yet.
+    static var resolvedAvatarStyle: AvatarStyle {
+        return avatarStyle ?? .neutral
+    }
+
+    /// V261215 — the zone index the student has just finished, pending
+    /// the level-up fanfare.
+    ///
+    /// The exam records this when a student passes the 8th (last)
+    /// section of a zone. The map screen fires the confetti and fanfare
+    /// the next time it appears — which is where the newly earned rank
+    /// is visible.
+    ///
+    /// Stored as a raw Int in UserDefaults.
+    static var pendingRoadZoneCelebration: Int? {
+        get {
+            let value = UserDefaults.standard.object(forKey: StorageKey.pendingRoadZoneCelebration.rawValue)
+            return value as? Int
+        }
+        set {
+            if let newValue {
+                UserDefaults.standard.setValue(newValue, forKey: StorageKey.pendingRoadZoneCelebration.rawValue)
+            } else {
+                UserDefaults.standard.removeObject(forKey: StorageKey.pendingRoadZoneCelebration.rawValue)
+            }
+        }
+    }
+
     static var isNotificationTestingEnabled: Bool {
         get {
             return UserDefaults.standard.bool(forKey: StorageKey.isNotificationTestingEnabled.rawValue)

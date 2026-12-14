@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0001000000000000000000A1 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0001000000000000000000A2 /* SceneDelegate.swift */; };
 		0F0996392E0ADE3800D04485 /* SubscriptionPlanM.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F0996382E0ADE3100D04485 /* SubscriptionPlanM.swift */; };
+		1209A31FF3CC767AD8A4DBC5 /* RoadToEsquireAvatarPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0772BDF1273A8D2AE6C9A084 /* RoadToEsquireAvatarPicker.swift */; };
 		180C44CD2695F5E700416335 /* InAppPurchaseNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 180C44C92695F5E700416335 /* InAppPurchaseNavigator.swift */; };
 		180C44CE2695F5E700416335 /* InAppPurchaseUseCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 180C44CA2695F5E700416335 /* InAppPurchaseUseCase.swift */; };
 		180C44CF2695F5E700416335 /* InAppPurchaseViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 180C44CB2695F5E700416335 /* InAppPurchaseViewController.swift */; };
@@ -182,8 +183,23 @@
 		4B0D5B222FBE1E8A00026F55 /* AppIconInactive3-167.png in Resources */ = {isa = PBXBuildFile; fileRef = 4B0D5B232FBE1E8A00026F55 /* AppIconInactive3-167.png */; };
 		4B0D5B242FBE1E8A00026F55 /* AppIconInactive7-152.png in Resources */ = {isa = PBXBuildFile; fileRef = 4B0D5B252FBE1E8A00026F55 /* AppIconInactive7-152.png */; };
 		4B0D5B262FBE1E8A00026F55 /* AppIconInactive7-167.png in Resources */ = {isa = PBXBuildFile; fileRef = 4B0D5B272FBE1E8A00026F55 /* AppIconInactive7-167.png */; };
+		5433148CC51F3D010BDC134C /* RoadToEsquireModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B49F40BD1C3BD4AEDE98D2C2 /* RoadToEsquireModel.swift */; };
 		5E71917D2FBDDE3C00F6A342 /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E71917C2FBDDE3C00F6A342 /* AppIconManager.swift */; };
+		66152A9DC48EC81ED82E63A4 /* RoadToEsquireNavigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B1CABFC0F49958E0E82AFA1 /* RoadToEsquireNavigator.swift */; };
+		7433C152F0384E7C38374DA6 /* RoadToEsquireViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933AD704DD36958A34215AF1 /* RoadToEsquireViewModel.swift */; };
+		78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E21802944A66732A341C7341 /* RoadToEsquireBannerView.swift */; };
 		7A1C0A9A2FC0011100C0DE01 /* AudioFeedbackManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0A992FC0011100C0DE01 /* AudioFeedbackManager.swift */; };
+		A1B2C3020000000000000011 /* CelebrationEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3020000000000000010 /* CelebrationEffects.swift */; };
+		A1B2C3030000000000000001 /* sfx_tap.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000001 /* sfx_tap.caf */; };
+		A1B2C3030000000000000002 /* sfx_select.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000002 /* sfx_select.caf */; };
+		A1B2C3030000000000000003 /* sfx_partial.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000003 /* sfx_partial.caf */; };
+		A1B2C3030000000000000004 /* sfx_level_up.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000004 /* sfx_level_up.caf */; };
+		A1B2C3050000000000000001 /* bgm_arcade_hype.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000001 /* bgm_arcade_hype.m4a */; };
+		A1B2C3050000000000000002 /* bgm_boss_rush.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000002 /* bgm_boss_rush.m4a */; };
+		A1B2C3050000000000000003 /* bgm_lofi_groove.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000003 /* bgm_lofi_groove.m4a */; };
+		A1B2C3050000000000000004 /* bgm_kart_pop.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000004 /* bgm_kart_pop.m4a */; };
+		A1B2C3050000000000000005 /* bgm_zen_marimba.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000005 /* bgm_zen_marimba.m4a */; };
+		B47774C62D0CF163CFDF8E9E /* RoadToEsquireViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD75C9146DBF7A030BDCCC88 /* RoadToEsquireViewController.swift */; };
 		BB1100A02EF0000100000001 /* TutorsSheetViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1100A02EF0000100000002 /* TutorsSheetViewController.swift */; };
 		BB1100A12EF0000100000001 /* TutorsSheetObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1100A12EF0000100000002 /* TutorsSheetObserver.swift */; };
 		C0040D797DF5CA6FD073D599 /* Pods_CBED.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F6F7B6C86563B475702601A8 /* Pods_CBED.framework */; };
@@ -191,11 +207,6 @@
 		FF0A917026D23ECF007DB4A8 /* ReceiptM.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0A916F26D23ECF007DB4A8 /* ReceiptM.swift */; };
 		FF0A917226D3CDA9007DB4A8 /* Notification+.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF0A917126D3CDA9007DB4A8 /* Notification+.swift */; };
 		FF0A917426D4AA4E007DB4A8 /* VICTORY.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917326D4AA4E007DB4A8 /* VICTORY.mp3 */; };
-		A1B2C3020000000000000011 /* CelebrationEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3020000000000000010 /* CelebrationEffects.swift */; };
-		A1B2C3030000000000000001 /* sfx_tap.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000001 /* sfx_tap.caf */; };
-		A1B2C3030000000000000002 /* sfx_select.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000002 /* sfx_select.caf */; };
-		A1B2C3030000000000000003 /* sfx_partial.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000003 /* sfx_partial.caf */; };
-		A1B2C3030000000000000004 /* sfx_level_up.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000004 /* sfx_level_up.caf */; };
 		FF0A917626D4AA86007DB4A8 /* FAIL.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917526D4AA86007DB4A8 /* FAIL.mp3 */; };
 		FF0A917826D4AAC2007DB4A8 /* KICK.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917726D4AAC2007DB4A8 /* KICK.mp3 */; };
 		FF0A917A26D4AB48007DB4A8 /* DING.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = FF0A917926D4AB48007DB4A8 /* DING.mp3 */; };
@@ -237,11 +248,6 @@
 		FFD5771B2673722200CC9CF1 /* Validation+String.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFD5771A2673722200CC9CF1 /* Validation+String.swift */; };
 		FFE4D16E26AD7AA100594323 /* ScoreCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE4D16C26AD7AA100594323 /* ScoreCell.swift */; };
 		FFE4D16F26AD7AA100594323 /* ScoreCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = FFE4D16D26AD7AA100594323 /* ScoreCell.xib */; };
-		A1B2C3050000000000000001 /* bgm_arcade_hype.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000001 /* bgm_arcade_hype.m4a */; };
-		A1B2C3050000000000000002 /* bgm_boss_rush.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000002 /* bgm_boss_rush.m4a */; };
-		A1B2C3050000000000000003 /* bgm_lofi_groove.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000003 /* bgm_lofi_groove.m4a */; };
-		A1B2C3050000000000000004 /* bgm_kart_pop.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000004 /* bgm_kart_pop.m4a */; };
-		A1B2C3050000000000000005 /* bgm_zen_marimba.m4a in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3040000000000000005 /* bgm_zen_marimba.m4a */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -270,6 +276,7 @@
 
 /* Begin PBXFileReference section */
 		0001000000000000000000A2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		0772BDF1273A8D2AE6C9A084 /* RoadToEsquireAvatarPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireAvatarPicker.swift; sourceTree = "<group>"; };
 		0F0996382E0ADE3100D04485 /* SubscriptionPlanM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionPlanM.swift; sourceTree = "<group>"; };
 		180C44C92695F5E700416335 /* InAppPurchaseNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseNavigator.swift; sourceTree = "<group>"; };
 		180C44CA2695F5E700416335 /* InAppPurchaseUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseUseCase.swift; sourceTree = "<group>"; };
@@ -453,19 +460,29 @@
 		4B0D5B272FBE1E8A00026F55 /* AppIconInactive7-167.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIconInactive7-167.png"; sourceTree = "<group>"; };
 		5E71917C2FBDDE3C00F6A342 /* AppIconManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManager.swift; sourceTree = "<group>"; };
 		7A1C0A992FC0011100C0DE01 /* AudioFeedbackManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioFeedbackManager.swift; sourceTree = "<group>"; };
+		8B1CABFC0F49958E0E82AFA1 /* RoadToEsquireNavigator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireNavigator.swift; sourceTree = "<group>"; };
+		933AD704DD36958A34215AF1 /* RoadToEsquireViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireViewModel.swift; sourceTree = "<group>"; };
+		A1B2C3010000000000000001 /* sfx_tap.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_tap.caf; sourceTree = "<group>"; };
+		A1B2C3010000000000000002 /* sfx_select.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_select.caf; sourceTree = "<group>"; };
+		A1B2C3010000000000000003 /* sfx_partial.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_partial.caf; sourceTree = "<group>"; };
+		A1B2C3010000000000000004 /* sfx_level_up.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_level_up.caf; sourceTree = "<group>"; };
+		A1B2C3020000000000000010 /* CelebrationEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationEffects.swift; sourceTree = "<group>"; };
+		A1B2C3040000000000000001 /* bgm_arcade_hype.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_arcade_hype.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000002 /* bgm_boss_rush.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_boss_rush.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000003 /* bgm_lofi_groove.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_lofi_groove.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000004 /* bgm_kart_pop.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_kart_pop.m4a; sourceTree = "<group>"; };
+		A1B2C3040000000000000005 /* bgm_zen_marimba.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_zen_marimba.m4a; sourceTree = "<group>"; };
+		AD75C9146DBF7A030BDCCC88 /* RoadToEsquireViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireViewController.swift; sourceTree = "<group>"; };
+		B49F40BD1C3BD4AEDE98D2C2 /* RoadToEsquireModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireModel.swift; sourceTree = "<group>"; };
 		B7F6BF964FEA1D4A12F05A27 /* Pods-CBED.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-CBED.debug.xcconfig"; path = "Target Support Files/Pods-CBED/Pods-CBED.debug.xcconfig"; sourceTree = "<group>"; };
 		BB1100A02EF0000100000002 /* TutorsSheetViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorsSheetViewController.swift; sourceTree = "<group>"; };
 		BB1100A12EF0000100000002 /* TutorsSheetObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorsSheetObserver.swift; sourceTree = "<group>"; };
+		E21802944A66732A341C7341 /* RoadToEsquireBannerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireBannerView.swift; sourceTree = "<group>"; };
 		F6F7B6C86563B475702601A8 /* Pods_CBED.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_CBED.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		FF0A916D26D2353E007DB4A8 /* StoreKitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreKitService.swift; sourceTree = "<group>"; };
 		FF0A916F26D23ECF007DB4A8 /* ReceiptM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiptM.swift; sourceTree = "<group>"; };
 		FF0A917126D3CDA9007DB4A8 /* Notification+.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Notification+.swift"; sourceTree = "<group>"; };
 		FF0A917326D4AA4E007DB4A8 /* VICTORY.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = VICTORY.mp3; sourceTree = "<group>"; };
-		A1B2C3020000000000000010 /* CelebrationEffects.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationEffects.swift; sourceTree = "<group>"; };
-		A1B2C3010000000000000001 /* sfx_tap.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_tap.caf; sourceTree = "<group>"; };
-		A1B2C3010000000000000002 /* sfx_select.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_select.caf; sourceTree = "<group>"; };
-		A1B2C3010000000000000003 /* sfx_partial.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_partial.caf; sourceTree = "<group>"; };
-		A1B2C3010000000000000004 /* sfx_level_up.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = sfx_level_up.caf; sourceTree = "<group>"; };
 		FF0A917526D4AA86007DB4A8 /* FAIL.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = FAIL.mp3; sourceTree = "<group>"; };
 		FF0A917726D4AAC2007DB4A8 /* KICK.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = KICK.mp3; sourceTree = "<group>"; };
 		FF0A917926D4AB48007DB4A8 /* DING.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = DING.mp3; sourceTree = "<group>"; };
@@ -507,11 +524,6 @@
 		FFD5771A2673722200CC9CF1 /* Validation+String.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "Validation+String.swift"; sourceTree = "<group>"; };
 		FFE4D16C26AD7AA100594323 /* ScoreCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreCell.swift; sourceTree = "<group>"; };
 		FFE4D16D26AD7AA100594323 /* ScoreCell.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = ScoreCell.xib; sourceTree = "<group>"; };
-		A1B2C3040000000000000001 /* bgm_arcade_hype.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_arcade_hype.m4a; sourceTree = "<group>"; };
-		A1B2C3040000000000000002 /* bgm_boss_rush.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_boss_rush.m4a; sourceTree = "<group>"; };
-		A1B2C3040000000000000003 /* bgm_lofi_groove.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_lofi_groove.m4a; sourceTree = "<group>"; };
-		A1B2C3040000000000000004 /* bgm_kart_pop.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_kart_pop.m4a; sourceTree = "<group>"; };
-		A1B2C3040000000000000005 /* bgm_zen_marimba.m4a */ = {isa = PBXFileReference; lastKnownFileType = audio.m4a; path = bgm_zen_marimba.m4a; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -536,6 +548,20 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		083A784E68F11CA12E4D745B /* RoadToEsquire */ = {
+			isa = PBXGroup;
+			children = (
+				B49F40BD1C3BD4AEDE98D2C2 /* RoadToEsquireModel.swift */,
+				933AD704DD36958A34215AF1 /* RoadToEsquireViewModel.swift */,
+				AD75C9146DBF7A030BDCCC88 /* RoadToEsquireViewController.swift */,
+				8B1CABFC0F49958E0E82AFA1 /* RoadToEsquireNavigator.swift */,
+				E21802944A66732A341C7341 /* RoadToEsquireBannerView.swift */,
+				0772BDF1273A8D2AE6C9A084 /* RoadToEsquireAvatarPicker.swift */,
+			);
+			name = RoadToEsquire;
+			path = RoadToEsquire;
+			sourceTree = "<group>";
+		};
 		180C44C82695F5D500416335 /* In-App Purchase */ = {
 			isa = PBXGroup;
 			children = (
@@ -648,6 +674,7 @@
 				185B0652267BAB5F00A17664 /* Exam */,
 				184ABC212684EAB7004048A5 /* Result */,
 				185B061026762F1A00A17664 /* TabBarViewController.swift */,
+				083A784E68F11CA12E4D745B /* RoadToEsquire */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -1588,6 +1615,12 @@
 				2D38B6882FBDC2B800D91A10 /* NotificationScheduler.swift in Sources */,
 				185B05FD2676192500A17664 /* AnswerM.swift in Sources */,
 				FFD5770F267370FC00CC9CF1 /* ActivityIndicator.swift in Sources */,
+				5433148CC51F3D010BDC134C /* RoadToEsquireModel.swift in Sources */,
+				7433C152F0384E7C38374DA6 /* RoadToEsquireViewModel.swift in Sources */,
+				B47774C62D0CF163CFDF8E9E /* RoadToEsquireViewController.swift in Sources */,
+				66152A9DC48EC81ED82E63A4 /* RoadToEsquireNavigator.swift in Sources */,
+				78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */,
+				1209A31FF3CC767AD8A4DBC5 /* RoadToEsquireAvatarPicker.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1759,7 +1792,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 261214;
+				MARKETING_VERSION = 261215;
 				PRODUCT_BUNDLE_IDENTIFIER = com.barexamdrills.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1783,7 +1816,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 261214;
+				MARKETING_VERSION = 261215;
 				PRODUCT_BUNDLE_IDENTIFIER = com.barexamdrills.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -1814,7 +1847,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 261214;
+				MARKETING_VERSION = 261215;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.barexamdrills.app.CBED-Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1848,7 +1881,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 261214;
+				MARKETING_VERSION = 261215;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.barexamdrills.app.CBED-Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

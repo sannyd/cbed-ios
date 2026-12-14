@@ -26,6 +26,8 @@ enum StorageKey: String {
     case appFontSize
     case lastOpenedAt
     case notificationSchedule
+    case avatarStyle
+    case pendingRoadZoneCelebration
 }
 
 enum StorageType {

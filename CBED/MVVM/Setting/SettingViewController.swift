@@ -129,6 +129,9 @@ final class SettingViewController: UIViewController {
     @IBOutlet weak var mptTextfield: UITextField!
     @IBOutlet weak var buttonSave: UIButton!
     @IBOutlet weak var countContainerView: UIView!
+
+    /// V261215 — the "Change Avatar Style" row.
+    private var avatarStyleRow: UIStackView?
     
     
     // MARK: - Properties
@@ -154,6 +157,8 @@ final class SettingViewController: UIViewController {
     
     override func viewDidLoad() {
         super.viewDidLoad()
+
+        setupAvatarStyleRow()
         configureScrollableLayout()
         configurePickerTextField(essayTextfield, inputView: essayPickerView)
         configurePickerTextField(mptTextfield, inputView: mptPickerView)
@@ -179,15 +184,15 @@ final class SettingViewController: UIViewController {
     }
 
     /// V261209 — renders the app version + build number into the Settings
-    /// version row, e.g. "Version 261214 (1)".
+    /// version row, e.g. "Version 261215 (1)".
     ///
     /// Read dynamically from `Bundle.main.infoDictionary` so the displayed
     /// value can never drift from the shipped binary. The fallback literals
-    /// match the V261214 release (marketing 261214, build 1) and are
+    /// match the V261215 release (marketing 261215, build 1) and are
     /// only used if the bundle keys are somehow absent.
     private func configureVersionLabel() {
         let info = Bundle.main.infoDictionary
-        let appVersion = info?["CFBundleShortVersionString"] as? String ?? "261214"
+        let appVersion = info?["CFBundleShortVersionString"] as? String ?? "261215"
         let buildVersion = info?["CFBundleVersion"] as? String ?? "1"
         labelVersion.text = "Version \(appVersion) (\(buildVersion))"
     }
@@ -219,6 +224,83 @@ final class SettingViewController: UIViewController {
         profileImageView.setRoundShape()
     }
     
+    // MARK: - V261215: Avatar style
+
+    /// V261215 — the "Change Avatar Style" row.
+    ///
+    /// The Settings screen is a storyboard whose rows live in a
+    /// vertical stack, so the row is built in code and inserted into
+    /// that stack. Inserting it next to the "Exam location" row keeps
+    /// the personalisation settings together.
+    private func setupAvatarStyleRow() {
+        let title = UILabel()
+        title.text = "Change Avatar Style"
+        title.font = UIFont.appFont(name: Constants.Font.LatoRegular, size: 16)
+        title.textColor = .label
+
+        let value = UILabel()
+        value.text = Storage.resolvedAvatarStyle.displayName
+        value.font = UIFont.appFont(name: Constants.Font.LatoRegular, size: 16)
+        value.textColor = .secondaryLabel
+        value.textAlignment = .right
+        value.tag = Self.avatarStyleValueTag
+
+        let row = UIStackView(arrangedSubviews: [title, value])
+        row.axis = .horizontal
+        row.alignment = .center
+        row.spacing = 12
+        row.isUserInteractionEnabled = true
+        row.addGestureRecognizer(UITapGestureRecognizer(target: self,
+                                                        action: #selector(handleAvatarStyleTapped)))
+        row.snp.makeConstraints { make in
+            make.height.equalTo(44)
+        }
+
+        avatarStyleRow = row
+
+        // Insert directly below the "Exam location" menu when we can
+        // find it; otherwise append at the end of the stack.
+        guard let stack = examLocationMenu.superview as? UIStackView else {
+            return
+        }
+        let index = stack.arrangedSubviews.firstIndex(of: examLocationMenu).map { $0 + 1 } ?? 0
+        stack.insertArrangedSubview(row, at: index)
+    }
+
+    private static let avatarStyleValueTag = 9_261_501
+
+    /// V261215 — present the 3-style picker.
+    @objc private func handleAvatarStyleTapped() {
+        let picker = RoadToEsquireAvatarPicker()
+        picker.setSelected(Storage.avatarStyle)
+        picker.onSelect = { [weak self] _ in
+            self?.dismiss(animated: true)
+            self?.updateAvatarStyleValue()
+        }
+        picker.onCancel = { [weak self] in
+            self?.dismiss(animated: true)
+        }
+
+        // A plain UIViewController wrapper -- this project does not use
+        // SwiftUI, so there is no UIHostingController to lean on.
+        let vc = UIViewController()
+        vc.modalPresentationStyle = .overFullScreen
+        vc.view.backgroundColor = .clear
+        vc.view.addSubview(picker)
+        picker.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
+        present(vc, animated: true)
+    }
+
+    /// V261215 — refresh the row's value after a change.
+    private func updateAvatarStyleValue() {
+        guard let value = view.viewWithTag(Self.avatarStyleValueTag) as? UILabel else {
+            return
+        }
+        value.text = Storage.resolvedAvatarStyle.displayName
+    }
+
     private func setupSwiftDrawer() {
         examLocationMenu.isUserInteractionEnabled = true
         examLocationMenu.items = dropDownOptionsDataSource
