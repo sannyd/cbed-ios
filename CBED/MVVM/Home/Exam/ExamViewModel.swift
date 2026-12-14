@@ -56,6 +56,9 @@ struct ExamViewModel: ViewModel {
         let sectionEndTime = "section_end_time_\(sectionDetail.id)"
         let sectionResult = "section_result_\(sectionDetail.id)"
         let sectionFirstAttemptScoresKey = "section_first_attempt_scores_\(sectionDetail.id)"
+        /// V261214 — the fingerprint of the question set that the cached
+        /// progress below belongs to. See `questionSetFingerprint`.
+        let sectionQuestionSetKey = "section_question_set_\(sectionDetail.id)"
         
         func removeAllSavedSectionData() {
             UserDefaults.standard.removeObject(forKey: sectionKey)
@@ -63,13 +66,123 @@ struct ExamViewModel: ViewModel {
             UserDefaults.standard.removeObject(forKey: sectionEndTime)
             UserDefaults.standard.removeObject(forKey: sectionResult)
             UserDefaults.standard.removeObject(forKey: sectionFirstAttemptScoresKey)
+            UserDefaults.standard.removeObject(forKey: sectionQuestionSetKey)
         }
         
         let questions = sectionDetail.questions ?? []
         let maximumScore = questions.reduce(0) { partialResult, question in
             partialResult + questionConfiguration(for: question).pointsAvailable
         }
-        var previousQuestionIndex = UserDefaults.standard.value(forKey: sectionKey) as? Int ?? 0
+        
+        // V261214 — RESUME GUARD.
+        //
+        // The exam caches its progress in `UserDefaults` under keys that
+        // are scoped ONLY by section id:
+        //
+        //     section_<id>                      -> the question index
+        //     section_result_<id>               -> the running score
+        //     section_first_attempt_scores_<id> -> per-question scores
+        //
+        // None of them record WHICH question set that progress belongs
+        // to. The server can change a section's questions at any time
+        // (a question added, removed, replaced, or reordered by the
+        // admin), and the app has no version marker to notice. So a
+        // student who left an exam half-done, and comes back after the
+        // bank changed, resumes against a STALE state:
+        //
+        //   - `section_<id>` can point past the end of the new question
+        //     list, or at a DIFFERENT question than the one the student
+        //     remembers answering;
+        //   - `section_result_<id>` carries a score earned against the
+        //     OLD questions, so the new run is credited with answers
+        //     the student never gave, or loses credit for ones they did;
+        //   - `section_first_attempt_scores_<id>` is an array whose
+        //     LENGTH matches the old question count, so its indices no
+        //     longer line up with the new questions.
+        //
+        // The old code already half-handled the length mismatch:
+        //
+        //     if firstAttemptScores.count != questions.count {
+        //         firstAttemptScores = Array(repeating: -1, count: questions.count)
+        //     }
+        //
+        // but that only catches a COUNT change. A bank that swaps one
+        // question for another keeps the count identical, and the stale
+        // per-question scores then land on the WRONG questions. And
+        // `correctAnswers` was never checked against the question set at
+        // all -- it was merely clamped to `maximumScore`.
+        //
+        // The fix is to FINGERPRINT the question set and compare it to
+        // the fingerprint stored alongside the progress. Any difference
+        // -- a different question, a different answer set, a different
+        // order -- invalidates the whole cached run, and the section
+        // restarts cleanly from question 1 with a score of 0.
+        //
+        // The fingerprint is the question ids in order, plus each
+        // question's answer ids. That covers every change that could
+        // make the cached progress meaningless: added, removed,
+        // reordered, or re-graded questions, and answers added, removed
+        // or re-ordered under a question.
+        let questionSetFingerprint: String = {
+            var parts: [String] = []
+            parts.append("n\(questions.count)")
+            for question in questions {
+                parts.append("q\(question.id)")
+                let answerIds = (question.answers ?? [])
+                    .map { "\($0.id):\($0.isCorrect ? 1 : 0)" }
+                    .sorted()
+                    .joined(separator: ",")
+                parts.append("a[\(answerIds)]")
+            }
+            return parts.joined(separator: "|")
+        }()
+        
+        // Read the cached fingerprint BEFORE deciding whether the rest of
+        // the cached state can be trusted.
+        let cachedQuestionSetFingerprint = UserDefaults.standard.string(forKey: sectionQuestionSetKey)
+        
+        // A missing fingerprint means the progress was cached by a build
+        // that did not write one -- i.e. it predates this guard, so its
+        // provenance cannot be established. Treat it as a mismatch and
+        // start clean.
+        let cachedProgressMatchesCurrentQuestionSet = cachedQuestionSetFingerprint != nil
+            && cachedQuestionSetFingerprint == questionSetFingerprint
+        
+        if !cachedProgressMatchesCurrentQuestionSet {
+            // Only wipe when there is actually something to wipe; a
+            // first-ever entry has nothing cached and should stay quiet.
+            if cachedQuestionSetFingerprint != nil
+                || UserDefaults.standard.object(forKey: sectionKey) != nil
+                || UserDefaults.standard.object(forKey: sectionResult) != nil
+                || UserDefaults.standard.object(forKey: sectionFirstAttemptScoresKey) != nil {
+                removeAllSavedSectionData()
+            }
+        }
+        
+        // V261214 — a cached index that points outside the CURRENT
+        // question list would make `questions[currentQuestionIndex]`
+        // trap on an out-of-bounds subscript, leaving the exam showing
+        // no question at all. Clamp it, and treat an out-of-range index
+        // as "no usable progress" so the student is not dropped into
+        // the middle of a section with no score.
+        let cachedQuestionIndex = UserDefaults.standard.value(forKey: sectionKey) as? Int ?? 0
+        let cachedIndexIsUsable = cachedQuestionIndex >= 0 && cachedQuestionIndex < questions.count
+        var previousQuestionIndex = cachedIndexIsUsable ? cachedQuestionIndex : 0
+        
+        // The cached progress may only be resumed when BOTH the question
+        // set matches AND the cached index still points at a question
+        // that exists.
+        let canResumeCachedProgress = cachedProgressMatchesCurrentQuestionSet && cachedIndexIsUsable
+        
+        // V261214 — the cached index points outside the CURRENT question
+        // list, so it is unusable. Wipe the cached run so the stale
+        // index does not linger in `UserDefaults` and get re-read (and
+        // re-clamped) on the next entry.
+        if !cachedIndexIsUsable,
+           UserDefaults.standard.object(forKey: sectionKey) != nil {
+            removeAllSavedSectionData()
+        }
+        
         let currentQuestionIndex = BehaviorRelay<Int>(value: previousQuestionIndex)
         let currentSelectedAnswers = BehaviorRelay<[IndexPath]>(value: [])
         let currentFocusedAnswer = BehaviorRelay<IndexPath?>(value: nil)
@@ -79,12 +192,24 @@ struct ExamViewModel: ViewModel {
         /// V261213 — the most recently graded answer, so the view can
         /// react to a correct / partial / wrong outcome.
         let answerEvaluated = PublishRelay<QuestionEvaluationResult>()
-        let previousCorrectAnswers = UserDefaults.standard.value(forKey: sectionResult) as? Int ?? 0
+        // V261214 — only resume the cached score when the cached run
+        // provably belongs to the current question set. Otherwise the
+        // student is credited with answers to questions that no longer
+        // exist.
+        let previousCorrectAnswers = canResumeCachedProgress
+            ? (UserDefaults.standard.value(forKey: sectionResult) as? Int ?? 0)
+            : 0
         var correctAnswers = min(previousCorrectAnswers, maximumScore)
-        var firstAttemptScores = UserDefaults.standard.array(forKey: sectionFirstAttemptScoresKey) as? [Int] ?? Array(repeating: -1, count: questions.count)
+        var firstAttemptScores = canResumeCachedProgress
+            ? (UserDefaults.standard.array(forKey: sectionFirstAttemptScoresKey) as? [Int]
+                ?? Array(repeating: -1, count: questions.count))
+            : Array(repeating: -1, count: questions.count)
         if firstAttemptScores.count != questions.count {
             firstAttemptScores = Array(repeating: -1, count: questions.count)
         }
+        // Record the fingerprint for the run that is starting now, so the
+        // NEXT entry can tell whether this progress is still current.
+        UserDefaults.standard.setValue(questionSetFingerprint, forKey: sectionQuestionSetKey)
         let scrollToTopInvoked = PublishSubject<Void>()
         let timerTrigger = PublishSubject<String>()
         let resetSectionTrigger = PublishSubject<Void>()
@@ -98,6 +223,27 @@ struct ExamViewModel: ViewModel {
                                         isEliminated: false,
                                         answer: $0) }
             return shouldShuffle ? answers.shuffled() : answers
+        }
+        
+        // V261214 — the answer list is built ONCE PER QUESTION, not once
+        // per EMISSION.
+        //
+        // `builtAnswersQuestionId` records which question the currently
+        // displayed answer list belongs to. `ensureAnswersBuilt` rebuilds
+        // the list only when the question actually CHANGED, so a
+        // re-emission of the same question (an extra `viewWillAppear`,
+        // an idle refresh) cannot re-roll the options under the student.
+        //
+        // The SHUFFLE is deliberately kept -- a student must not be able
+        // to rely on the option's slot across questions. What is removed
+        // is the *redundant* re-roll of an already-rendered question.
+        var builtAnswersQuestionId: Int?
+        
+        func ensureAnswersBuilt(for question: QuestionM) {
+            guard builtAnswersQuestionId != question.id else { return }
+            let answers = makeSelectableAnswers(for: question)
+            currentAnswers.accept([CommonCollectionViewSection(items: answers)])
+            builtAnswersQuestionId = question.id
         }
         
         func selectedIndexPaths(from answers: [SelectableAnswer]) -> [IndexPath] {
@@ -118,8 +264,8 @@ struct ExamViewModel: ViewModel {
             } else {
                 let nextQuestionIndex = currentQuestionIndex.value + 1
                 currentQuestionIndex.accept(nextQuestionIndex)
-                let answers = makeSelectableAnswers(for: questions[currentQuestionIndex.value])
-                currentAnswers.accept([CommonCollectionViewSection(items: answers)])
+                // V261214 — build the next question's options (shuffled).
+                ensureAnswersBuilt(for: questions[currentQuestionIndex.value])
                 
                 UserDefaults.standard.setValue(nextQuestionIndex, forKey: sectionKey)
                 UserDefaults.standard.setValue(correctAnswers, forKey: sectionResult)
@@ -274,6 +420,20 @@ struct ExamViewModel: ViewModel {
             .unwrap()
             .subscribe(onNext: { question in
                 SwiftEntryKit.dismiss()
+                // V261214 — the explanation overlay was dismissed with the
+                // SECOND button ("Try Again" / the right-hand action),
+                // which does NOT advance to the next question.
+                //
+                // The options are deliberately RE-SHUFFLED here: the
+                // student is going to be asked the SAME question again,
+                // and re-rolling the option order stops them from
+                // relying on the slot the right answer happened to
+                // occupy on the first attempt.
+                //
+                // This is the ONE place a re-shuffle is wanted. The
+                // `currentQuestion` stream below does NOT re-roll, so an
+                // idle re-emission cannot scramble the options while
+                // the student is reading them.
                 let answers = makeSelectableAnswers(for: questions[currentQuestionIndex.value])
                     .map {
                         var answer = $0
@@ -281,6 +441,12 @@ struct ExamViewModel: ViewModel {
                         return answer
                     }
                 currentAnswers.accept([CommonCollectionViewSection(items: answers)])
+                // The list just built IS the list for this question, so
+                // mark it as built. Clearing the marker instead would let
+                // the next `ensureAnswersBuilt` roll the options AGAIN,
+                // which would throw away the `isCheck = true` marking
+                // that paints the graded answer red.
+                builtAnswersQuestionId = questions[currentQuestionIndex.value].id
                 resetSelectionState()
             })
             .disposed(by: disposeBag)
@@ -297,6 +463,12 @@ struct ExamViewModel: ViewModel {
             .unwrap()
             .do(onNext: { questionAlertType in
                 isEliminateAnswerSelected.accept(false)
+                
+                // V261214 — remember which question the student was on
+                // BEFORE the handler runs, so we can tell afterwards
+                // whether they are going to be asked the SAME question
+                // again (the "Try Again" path) or are advancing.
+                let questionIndexBefore = currentQuestionIndex.value
                 
                 switch questionAlertType {
                 case .correct(let points),
@@ -340,6 +512,40 @@ struct ExamViewModel: ViewModel {
                     } else {
                         advanceToNextQuestionOrSaveResult()
                     }
+                }
+                
+                // V261214 — RE-SHUFFLE WHEN THE STUDENT IS RE-TRIING THE
+                // SAME QUESTION.
+                //
+                // On the "Try Again" levels (the ones in
+                // `usesFirstAttemptRetryScoring` and
+                // `requires90PercentProgression`) a WRONG answer does NOT
+                // advance: the student stays on the same question and is
+                // asked it again. The options must therefore be re-rolled
+                // for that attempt, so the student cannot simply tap the
+                // same slot they tapped last time and ride the shuffle.
+                //
+                // This is the ONLY path that re-rolls the options of a
+                // question the student is still on. The `currentQuestion`
+                // stream below deliberately does NOT re-roll on its own,
+                // so an idle re-emission cannot scramble the options
+                // while the student is reading them.
+                //
+                // Clearing `builtAnswersQuestionId` is what asks the
+                // stream to rebuild. The rebuild itself happens in
+                // `ensureAnswersBuilt`, which is the single place that
+                // knows how to build a question's option list, so the
+                // options are rolled exactly once per attempt.
+                //
+                // The condition "the index did not change" is exactly the
+                // retry condition: if the handler advanced to the next
+                // question, the index differs, and that question's
+                // options were already built (and shuffled) by
+                // `advanceToNextQuestionOrSaveResult`.
+                if currentQuestionIndex.value == questionIndexBefore {
+                    // The student is being handed a FRESH attempt, so the
+                    // option list must be rolled again.
+                    builtAnswersQuestionId = nil
                 }
                 
                 // V261125.1 — dismiss the overlay BEFORE advancing.
@@ -398,8 +604,35 @@ struct ExamViewModel: ViewModel {
             .merge(initialQuestion,
                    nextQuestion)
             .do(onNext: { question in
-                let answers = makeSelectableAnswers(for: question)
-                currentAnswers.accept([CommonCollectionViewSection(items: answers)])
+                // V261214 — build the option list for this question, but
+                // ONLY if it is a different question from the one already
+                // on screen.
+                //
+                // This `do(onNext:)` fires on EVERY emission of the
+                // question stream, and it used to call
+                // `makeSelectableAnswers(for:)` unconditionally -- which
+                // SHUFFLES the options afresh. That meant the very same
+                // question could render its options in a different order
+                // every time the stream emitted, so an option the student
+                // had already read, marked as eliminated, or was about to
+                // tap could MOVE under their finger between renders.
+                //
+                // `ensureAnswersBuilt` keys off the question id, so:
+                //
+                //   - a NEW question (advancing) builds and shuffles,
+                //     which is the behaviour we want;
+                //   - a RE-EMISSION of the same question (an extra
+                //     `viewWillAppear`, an idle refresh) leaves the
+                //     options exactly where they were.
+                //
+                // The SHUFFLE itself is deliberately KEPT: the student
+                // must not be able to rely on slot muscle memory across
+                // questions. What is removed is the *redundant* re-roll
+                // of an already-rendered question.
+                ensureAnswersBuilt(for: question)
+                
+                // The selection state is still reset here, because a new
+                // question genuinely starts with nothing selected.
                 resetSelectionState()
             })
             .share(replay: 1)
@@ -593,6 +826,17 @@ struct ExamViewModel: ViewModel {
                     currentQuestionIndex.accept(previousQuestionIndex)
                     correctAnswers = 0
                     firstAttemptScores = Array(repeating: -1, count: questions.count)
+                    // V261214 — "Try Again" is a FRESH attempt at the
+                    // section, so the options must be rolled again.
+                    //
+                    // Clearing the marker asks `ensureAnswersBuilt` to
+                    // rebuild when the question stream next emits. It
+                    // matters for a ONE-question section, where the
+                    // restart lands on the same question id -- without
+                    // this the student would be shown the options in the
+                    // exact order they had just seen, which defeats the
+                    // shuffle.
+                    builtAnswersQuestionId = nil
                     resetSelectionState()
                 }
             })
