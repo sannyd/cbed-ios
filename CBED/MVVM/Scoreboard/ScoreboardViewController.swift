@@ -66,6 +66,23 @@ final class ScoreboardViewController: UIViewController {
             profileImageView.image = #imageLiteral(resourceName: "img_user_placeholder")
             countdownContainerView.isHidden = true
         }
+
+        // V261213.1 — re-apply the cohort-dependent chip visibility on
+        // EVERY appearance.
+        //
+        // The student can change "Exam location" in Settings and come
+        // straight back to this tab, so the cohort flag may have flipped
+        // while this screen was off-screen. Re-applying here restores
+        // the MBE chip and the Baby Bar cycle pills immediately, instead
+        // of waiting for the `isCurrentUserNextgen` driver to emit a
+        // DIFFERENT value (it is `distinctUntilChanged`, so an
+        // unchanged value would never re-emit).
+        //
+        // The helpers read `isCurrentUserNextgen`, so refresh that from
+        // the same rule the view model uses BEFORE re-applying.
+        self.isCurrentUserNextgen = ScoreboardViewModel.isUserNextgenNow
+        refreshNextGenCyclePillsVisibility()
+        refreshGradingChipsVisibility()
     }
 
     deinit {
@@ -139,7 +156,19 @@ final class ScoreboardViewController: UIViewController {
                 .asDriverOnErrorJustComplete()
                 .drive(onNext: { [weak self] isNextgen in
                     guard let self = self else { return }
-                    guard isNextgen != self.isCurrentUserNextgen else { return }
+                    // V261213.1 — do NOT skip the update when the value
+                    // is unchanged.
+                    //
+                    // The old `guard isNextgen != self.isCurrentUserNextgen
+                    // else { return }` made this driver a no-op whenever
+                    // the value matched the cached one. That was fine
+                    // while the value could only ever go UP, but it
+                    // BLOCKED the restore: the screen kept whatever
+                    // `isHidden` state it had, so leaving NextGen left
+                    // the MBE chip and the Baby Bar pills hidden.
+                    //
+                    // Re-applying the visibility is idempotent, so it is
+                    // safe (and necessary) to run it on every emission.
                     self.isCurrentUserNextgen = isNextgen
                     // Re-apply BOTH pill rows for the new cohort.
                     self.refreshNextGenCyclePillsVisibility()

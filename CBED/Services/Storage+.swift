@@ -278,6 +278,30 @@ extension Storage {
             Storage.set(value: data, forKey: StorageKey.examLocation.rawValue, storageType: .userDefault)
         }
     }
+
+    /// V261213.1 — the exam location the student has EXPLICITLY chosen,
+    /// or `nil` when they have never picked one.
+    ///
+    /// `examLocation` above collapses "never chosen" and "chose the
+    /// default (MPRE)" into the same value, because an unset key falls
+    /// back to `ExamLocation.defaultLocation`. That distinction matters
+    /// when deciding whether a stale server-side `is_nextgen` flag
+    /// should still be honoured: a student who never touched the picker
+    /// must keep the server's cohort, but a student who deliberately
+    /// picked MPRE has left the NextGen cohort and must not be held in
+    /// it by a latched flag.
+    ///
+    /// Reads the raw stored value, so it reports exactly what the
+    /// student picked.
+    static var explicitExamLocation: ExamLocation? {
+        guard let data = Storage.get(key: StorageKey.examLocation.rawValue, storageType: .userDefault),
+              let valueString = String(data: data, encoding: .utf8),
+              let location = ExamLocation(rawValue: valueString),
+              location.isSelectable else {
+            return nil
+        }
+        return location
+    }
     
     static var profileInfo: ProfileInfoM? {
         get {

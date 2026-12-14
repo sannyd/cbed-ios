@@ -150,15 +150,37 @@ struct SettingViewModel: ViewModel {
     /// location is "NextGen"), which in turn drives the Scoreboard
     /// leaderboards and the NextGen pill decluttering.
     ///
-    /// The response is discarded: the caller only needs the push to
-    /// have happened. `Storage.profileInfo` is refreshed anyway by the
-    /// other profile fetches in this screen.
+    /// V261213.1 — the response MUST be applied to `Storage.profileInfo`.
+    ///
+    /// This method used to `.map { _ in () }`, which DISCARDED the
+    /// profile the server returns. The server derives `is_nextgen` from
+    /// `exam_location` and correctly clears it when the student switches
+    /// to a standard jurisdiction (verified against the live API: a
+    /// `California` PATCH to `/api/profile/update_info/` returns
+    /// `is_nextgen=false`, and a follow-up GET agrees), but the app threw
+    /// that value away. `Storage.profileInfo?.isNextgen` therefore stayed
+    /// `true` for the rest of the session, and because the Scoreboard
+    /// reads that cached value, the app stayed stuck in the reduced
+    /// NextGen layout until the user force-quit.
+    ///
+    /// The response is also the only place the freshly-derived flag
+    /// appears, so storing it is what makes the change visible to every
+    /// screen that reads the cached profile.
     private func pushExamLocation(_ location: String) -> Observable<Void> {
         let request = UpdateProfileRequestM(examLocation: location)
         return self.useCase
             .updateProfileInfo(request: request, imageData: nil)
             .trackActivity(activityIndicator)
             .trackError(errorTracker)
+            .do(onNext: { profile in
+                // V261213.1 — apply the server's freshly-derived
+                // `is_nextgen` / `exam_location` to the cached profile.
+                //
+                // This is what un-sticks the Scoreboard: without it the
+                // cached flag stays `true` after leaving NextGen, and
+                // the Scoreboard keeps reading the stale value.
+                Storage.profileInfo = profile
+            })
             .map { _ in () }
             .catch { _ in
                 .never()

@@ -118,6 +118,29 @@ enum SectionFilter {
         default:            return false
         }
     }
+
+    /// V261213.1 — chips that belong to the NextGen curriculum only.
+    ///
+    /// A NextGen student has no MBE chip (they never took the legacy
+    /// MBE track), and a standard-jurisdiction student has no NextGen
+    /// chips. This is the property that lets the Scoreboard move the
+    /// active filter BACK to MBE when a student leaves NextGen, instead
+    /// of leaving the list filtered by a chip that is no longer
+    /// visible — which rendered the leaderboard EMPTY.
+    ///
+    /// NOTE: `.essays` and `.mpt` are NOT NextGen-only. They are
+    /// grading-only and are governed by `isGradingOnly`; a student who
+    /// leaves NextGen may still legitimately have an active grading
+    /// filter.
+    var isNextGenOnly: Bool {
+        switch self {
+        case .ng1Choice, .ng2Choice, .iqsCounseling,
+             .iqsDrafting, .spt, .lrpt:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 // MARK: - Input + Output
@@ -174,6 +197,50 @@ struct ScoreboardViewModel: ViewModel {
     private let errorTracker = ErrorTracker()
     private let activityIndicator = ActivityIndicator()
 
+    /// V261213.1 — the ONE definition of "is this student NextGen?".
+    ///
+    /// Both the view model (for the chip rows and the data filter) and
+    /// the view controller (for the chip `isHidden` state) read this,
+    /// so the two layers can never disagree about the cohort.
+    ///
+    /// THE RULE
+    ///
+    ///   - If the student has EXPLICITLY picked a jurisdiction in
+    ///     Settings, that choice is the source of truth:
+    ///       "NextGen"    -> they ARE NextGen
+    ///       anything else -> they are NOT NextGen
+    ///   - If the student has NEVER touched the picker, the server's
+    ///     derived `is_nextgen` flag decides, because the server may
+    ///     flag a student as NextGen for reasons the local picker
+    ///     cannot express.
+    ///
+    /// WHY NOT A PLAIN `||`
+    ///
+    /// The old expression was `serverSaysNextgen || locationSaysNextgen`.
+    /// Once the server flag was `true` it could never go back to
+    /// `false`, because:
+    ///
+    ///   1. `SettingViewModel.pushExamLocation` discarded the server's
+    ///      response (`.map { _ in () }`), so the cached
+    ///      `Storage.profileInfo?.isNextgen` never changed; and
+    ///   2. the `||` made the stale `true` authoritative forever.
+    ///
+    /// So a student who switched "Exam location" from "NextGen" back
+    /// to "California" stayed locked in the reduced NextGen Scoreboard
+    /// layout until they force-quit the app.
+    ///
+    /// This mirrors the backend, where `is_nextgen` is STRICTLY DERIVED
+    /// from `exam_location` (verified against the live API: a
+    /// "California" PATCH to `/api/profile/update_info/` returns
+    /// `is_nextgen=false`, and a follow-up GET agrees). The client must
+    /// not latch the flag either.
+    static var isUserNextgenNow: Bool {
+        if let explicitLocation = Storage.explicitExamLocation {
+            return explicitLocation == .nextGen
+        }
+        return Storage.profileInfo?.isNextgen ?? false
+    }
+
     func transform(_ input: Input, disposeBag: DisposeBag) -> Output {
         // The API returns five cohorts. Tutors are exposed via Output.tutorsTrigger
         // (independent of any filter selection) so the Tutors sheet can show them
@@ -222,20 +289,15 @@ struct ScoreboardViewModel: ViewModel {
         // for "the first selected chip must default to MBE".
         // 2026-12-09 — is the logged-in user on the NextGen curriculum?
         //
-        // Two independent signals, either of which is enough:
-        //   - the SERVER's derived flag (`is_nextgen`), which is True
-        //     when the server knows the exam location is "NextGen" or
-        //     an admin flagged the user;
-        //   - the LOCAL Settings choice (`Storage.examLocation`), which
-        //     is the value the client pushes to the server. It is read
-        //     locally so the UI is right immediately after the student
-        //     changes it, without waiting for a round trip.
+        // V261213.1 — the rule now lives in ONE place,
+        // `ScoreboardViewModel.isUserNextgenNow`, which the view
+        // controller reads too. See that property for why a plain `||`
+        // of the server flag and the local choice latched the student
+        // into the NextGen layout.
         let isCurrentUserNextgen = input
             .viewWillAppear
             .map { _ -> Bool in
-                let serverSaysNextgen = Storage.profileInfo?.isNextgen ?? false
-                let locationSaysNextgen = (Storage.examLocation == .nextGen)
-                return serverSaysNextgen || locationSaysNextgen
+                ScoreboardViewModel.isUserNextgenNow
             }
             .distinctUntilChanged()
 
@@ -244,12 +306,17 @@ struct ScoreboardViewModel: ViewModel {
         // MBE is not one of their subjects and the MBE chip is hidden
         // for them.
         //
-        // The profile is read synchronously here (it is cached in
+        // The cohort is read synchronously here (it is cached in
         // `Storage`) so the FIRST render already has the right default.
         // The reactive `isCurrentUserNextgen` stream below keeps it
         // correct if the profile arrives later.
-        let isNextgenAtLaunch = (Storage.profileInfo?.isNextgen ?? false)
-            || (Storage.examLocation == .nextGen)
+        //
+        // V261213.1 — use the shared rule rather than a local `||`.
+        // The old `serverFlag || (location == .nextGen)` latched the
+        // student into the NextGen layout after they switched back to
+        // a standard jurisdiction, because the stale server flag could
+        // never be overridden.
+        let isNextgenAtLaunch = ScoreboardViewModel.isUserNextgenNow
 
         let sectionFilter = BehaviorRelay<SectionFilter>(
             value: isNextgenAtLaunch ? .ng1Choice : .mbe)
@@ -420,6 +487,20 @@ struct ScoreboardViewModel: ViewModel {
                 // filter by a chip that is not visible.
                 if isNextgen && filter == .mbe {
                     sectionFilter.accept(.ng1Choice)
+                    return
+                }
+                // V261213.1 — the MIRROR of the rule above: a student who
+                // LEAVES NextGen (picks a standard jurisdiction) must
+                // come back to the MBE chip, because the NextGen chips
+                // are the ones that go away for them.
+                //
+                // Without this the active filter stayed on `.ng1Choice`
+                // (or another NextGen-only chip) after the switch, so
+                // the data stream filtered by a chip that is no longer
+                // visible and the list came back EMPTY -- the second
+                // half of the "stuck in the NextGen layout" bug.
+                if !isNextgen && filter != .mbe && filter.isNextGenOnly {
+                    sectionFilter.accept(.mbe)
                 }
             })
             .disposed(by: disposeBag)
