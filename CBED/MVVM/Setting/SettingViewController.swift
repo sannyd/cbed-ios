@@ -188,7 +188,7 @@ final class SettingViewController: UIViewController {
     private func configureVersionLabel() {
         let info = Bundle.main.infoDictionary
         let appVersion = info?["CFBundleShortVersionString"] as? String ?? "261213"
-        let buildVersion = info?["CFBundleVersion"] as? String ?? "1"
+        let buildVersion = info?["CFBundleVersion"] as? String ?? "3"
         labelVersion.text = "Version \(appVersion) (\(buildVersion))"
     }
 

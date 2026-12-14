@@ -449,7 +449,7 @@
                                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" ambiguous="YES" textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="bzJ-sH-MBd">
                                                 <rect key="frame" x="16" y="500" width="382" height="98"/>
                                                 <constraints>
-                                                    <constraint firstAttribute="height" constant="320" id="TJH-4d-r0a"/>
+                                                    <constraint firstAttribute="height" relation="greaterThanOrEqual" constant="0" id="TJH-4d-r0a"/>
                                                 </constraints>
                                                 <string key="text">The MBE questions and answers (“Content”) provided in this website or digitally or electronically are copyrighted by the National Conference of Bar Examiners (“NCBE”). You are permitted to view the Content for your personal and non-commercial use only. You are not permitted to copy, modify, reproduce, post, disclose, or distribute any of the Content in whole or in part. Any unauthorized use of the Content is a violation of NCBE’s rights and could subject you and others who are involved to criminal and civil penalties.</string>
                                                 <fontDescription key="fontDescription" name="HelveticaNeue" family="Helvetica Neue" pointSize="15"/>
@@ -472,7 +472,7 @@
                                             <constraint firstAttribute="trailing" secondItem="bQz-Y7-jFr" secondAttribute="trailing" id="TDP-Wr-b0F"/>
                                             <constraint firstAttribute="bottom" secondItem="bzJ-sH-MBd" secondAttribute="bottom" id="crU-IZ-HGz"/>
                                             <constraint firstAttribute="trailing" secondItem="bzJ-sH-MBd" secondAttribute="trailing" constant="16" id="hoG-r1-FUn"/>
-                                            <constraint firstItem="bzJ-sH-MBd" firstAttribute="top" secondItem="NFV-mC-ED6" secondAttribute="bottom" id="sFH-Yo-nCx"/>
+                                            <constraint firstItem="bzJ-sH-MBd" firstAttribute="top" secondItem="NFV-mC-ED6" secondAttribute="bottom" constant="16" id="sFH-Yo-nCx"/>
                                             <constraint firstItem="bQz-Y7-jFr" firstAttribute="leading" secondItem="enO-P5-8J3" secondAttribute="leading" id="uUh-JP-6BR"/>
                                             <constraint firstItem="bzJ-sH-MBd" firstAttribute="leading" secondItem="enO-P5-8J3" secondAttribute="leading" constant="16" id="x5R-X7-Sjy"/>
                                             <constraint firstItem="NFV-mC-ED6" firstAttribute="top" secondItem="bQz-Y7-jFr" secondAttribute="bottom" constant="8" id="xbl-N1-Ie5"/>

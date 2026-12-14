@@ -206,7 +206,18 @@ final class AppViewController: UIViewController {
                         } else {
                             IsEnableLogin = isEnableLogin
                             IsEnableDeleteAccount = isEnableDeleteAccount
-                            self.showMainApp(using: appDelegate)
+                            // V261213 — the guest ("Newcomer") state needs
+                            // the shared guest token, exactly like the
+                            // unauthenticated branch below sets it.
+                            //
+                            // Without it the app ran the whole tab bar
+                            // with NO token: every request was refused
+                            // by `JWTAccessTokenAdapter` before it
+                            // reached the network, and each refusal
+                            // surfaced as the false "There appears to be
+                            // no internet connectivity" alert.
+                            Storage.accessToken = self.staticToken
+                            self.loadMembershipIfNeeded(using: appDelegate)
                         }
                     } else {
                         if isEnableLogin {

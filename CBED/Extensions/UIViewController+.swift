@@ -52,6 +52,22 @@ extension UIViewController {
             } else if let forgotPassError = error as? ForgotPasswordError {
                     vc.showPopup(withTitle: "Error",
                                  message: forgotPassError.email.first)
+            } else if error is AuthError {
+                // V261213 — the request was refused because the student
+                // has no access token, NOT because the network is down.
+                //
+                // This used to fall into the generic branch below, which
+                // claimed "There appears to be no internet connectivity"
+                // to a student who was online. The request never left
+                // the device, so the connectivity claim was always false.
+                //
+                // In guest mode ("alternative config" / "Newcomer") the
+                // app falls back to a shared account, so this is the
+                // "you are browsing as a guest" case, not a failure.
+                // Say nothing alarming: the guest-mode call sites skip
+                // the requests that need a token, so this only fires if
+                // something genuinely slipped through.
+                print("[AuthError] request skipped: no access token")
             } else {
                 vc.showPopup(withTitle: "Error",
                              message: "There appears to be no internet connectivity. Any progress will not be recorded until connected to the internet")
