@@ -88,6 +88,49 @@ enum RoadRank: Int, CaseIterable {
         }
     }
 
+    /// The rank's position along the road, 1...7.
+    ///
+    /// The raw value is 0-based (it is the zone index), but every
+    /// user-facing string says "Rank 1" through "Rank 7".
+    var ordinal: Int { rawValue + 1 }
+
+    /// The gear this rank unlocks.
+    ///
+    /// Shown in the character showcase so the student can see what a
+    /// rank is worth before they reach it.
+    var gear: [String] {
+        switch self {
+        case .firstYearStudent:
+            return ["Casebook & first-year notes",
+                    "Contracts, Torts & Criminal Law drills",
+                    "Your first 8 MBE sections complete"]
+        case .summerAssociate:
+            return ["Summer associate pay stub",
+                    "Clerk's file folder",
+                    "8 more MBE subjects unlocked"]
+        case .lawGraduate:
+            return ["Diploma folder",
+                    "Bar prep binder",
+                    "16 MBE sections complete"]
+        case .barCandidate:
+            return ["Bar card application",
+                    "Practice exam folders",
+                    "24 MBE sections complete"]
+        case .barExaminee:
+            return ["Strategies & tactics outline",
+                    "MBE study schedule",
+                    "32 MBE sections complete"]
+        case .swornInAttorney:
+            return ["Certificate of good standing",
+                    "Sworn-in robe",
+                    "40 MBE sections complete"]
+        case .esquire:
+            return ["Esquire scales",
+                    "Bar admission certificate",
+                    "All 56 MBE sections complete"]
+        }
+    }
+
     /// The asset name for this rank in the given style.
     ///
     /// e.g. `avatar_feminine_bar_examinee`
@@ -131,6 +174,16 @@ struct RoadStone {
     let name: String
     /// The zone this stone belongs to (0...6).
     let zoneIndex: Int
+    /// The rank this stone's ZONE belongs to.
+    ///
+    /// Stones 1...8 are Rank 1 (1L Student), 9...16 are Rank 2
+    /// (Summer Associate), and so on up to 49...56 which are Rank 7
+    /// (Esquire). The artwork shown on a stone is therefore the rank
+    /// of the ZONE the stone is in, NOT the rank the student has
+    /// earned overall.
+    var rank: RoadRank {
+        RoadRank(rawValue: zoneIndex) ?? .firstYearStudent
+    }
     /// Whether the student has completed this stone.
     let isCompleted: Bool
     /// Whether this is the student's current (next) stone.
@@ -173,6 +226,26 @@ struct RoadProgress {
     /// The stone the student is currently on.
     var activeStone: RoadStone? {
         stones.first(where: { $0.isActive })
+    }
+
+    /// Whether a zone's rank is unlocked for the student.
+    ///
+    /// A zone is unlocked when the student has FINISHED it, and also
+    /// when they are CURRENTLY WORKING IN it — the level they are
+    /// studying right now is not locked. Everything after that stays
+    /// locked until they reach it.
+    ///
+    /// At 1/56 the student is working in Level 1, so Level 1's badge
+    /// is unlocked and Levels 2...7 are locked.
+    func isZoneUnlocked(_ zone: RoadZone) -> Bool {
+        if zone.stones.allSatisfy({ $0.isCompleted }) { return true }
+        return zone.stones.contains { $0.isActive }
+    }
+
+    /// Whether a rank is unlocked for the student.
+    func isRankUnlocked(_ rank: RoadRank) -> Bool {
+        guard let zone = zones.first(where: { $0.rank == rank }) else { return false }
+        return isZoneUnlocked(zone)
     }
 
     var progressFraction: CGFloat {

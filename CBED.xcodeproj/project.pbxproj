@@ -189,6 +189,7 @@
 		7433C152F0384E7C38374DA6 /* RoadToEsquireViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 933AD704DD36958A34215AF1 /* RoadToEsquireViewModel.swift */; };
 		78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E21802944A66732A341C7341 /* RoadToEsquireBannerView.swift */; };
 		7A1C0A9A2FC0011100C0DE01 /* AudioFeedbackManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0A992FC0011100C0DE01 /* AudioFeedbackManager.swift */; };
+		9956347F8693FC5EFDE75A8E /* RoadToEsquireCharacterShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12346E45C4183072E1AA677A /* RoadToEsquireCharacterShowcase.swift */; };
 		A1B2C3020000000000000011 /* CelebrationEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3020000000000000010 /* CelebrationEffects.swift */; };
 		A1B2C3030000000000000001 /* sfx_tap.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000001 /* sfx_tap.caf */; };
 		A1B2C3030000000000000002 /* sfx_select.caf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3010000000000000002 /* sfx_select.caf */; };
@@ -278,6 +279,7 @@
 		0001000000000000000000A2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		0772BDF1273A8D2AE6C9A084 /* RoadToEsquireAvatarPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireAvatarPicker.swift; sourceTree = "<group>"; };
 		0F0996382E0ADE3100D04485 /* SubscriptionPlanM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionPlanM.swift; sourceTree = "<group>"; };
+		12346E45C4183072E1AA677A /* RoadToEsquireCharacterShowcase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireCharacterShowcase.swift; sourceTree = "<group>"; };
 		180C44C92695F5E700416335 /* InAppPurchaseNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseNavigator.swift; sourceTree = "<group>"; };
 		180C44CA2695F5E700416335 /* InAppPurchaseUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseUseCase.swift; sourceTree = "<group>"; };
 		180C44CB2695F5E700416335 /* InAppPurchaseViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseViewController.swift; sourceTree = "<group>"; };
@@ -557,6 +559,7 @@
 				8B1CABFC0F49958E0E82AFA1 /* RoadToEsquireNavigator.swift */,
 				E21802944A66732A341C7341 /* RoadToEsquireBannerView.swift */,
 				0772BDF1273A8D2AE6C9A084 /* RoadToEsquireAvatarPicker.swift */,
+				12346E45C4183072E1AA677A /* RoadToEsquireCharacterShowcase.swift */,
 			);
 			name = RoadToEsquire;
 			path = RoadToEsquire;
@@ -1621,6 +1624,7 @@
 				66152A9DC48EC81ED82E63A4 /* RoadToEsquireNavigator.swift in Sources */,
 				78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */,
 				1209A31FF3CC767AD8A4DBC5 /* RoadToEsquireAvatarPicker.swift in Sources */,
+				9956347F8693FC5EFDE75A8E /* RoadToEsquireCharacterShowcase.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
