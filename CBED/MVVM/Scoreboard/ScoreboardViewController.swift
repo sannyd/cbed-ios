@@ -193,7 +193,19 @@ final class ScoreboardViewController: UIViewController {
                         self?.updateCountdown(for: profile.memberPlan)
                     } else {
                         self?.profileImageView.image = #imageLiteral(resourceName: "img_user_placeholder")
-                        self?.countdownContainerView.isHidden = true
+                        // V261215 -- a GUEST's countdown comes from
+                        // their in-app purchase, the same way a
+                        // signed-in student's comes from their
+                        // profile's `member_plan`.  A guest with no
+                        // purchase has no exam to count down to, so
+                        // the countdown is hidden.
+                        if let purchase = CurrentMembershipType {
+                            self?.updateCountdown(
+                                for: MembershipExpiryService.plan(for: purchase)
+                            )
+                        } else {
+                            self?.countdownContainerView.isHidden = true
+                        }
                     }
                 }),
 
@@ -453,11 +465,10 @@ final class ScoreboardViewController: UIViewController {
                 // never emits for any reason.
                 self.currentExamCycle = selected
                 self.refreshGradingChipsVisibility()
-                // The countdown follows the selected cohort, so
-                // picking "Baby Bar Jun" shows the Baby Bar exam date
-                // (the 4th Tuesday in June) rather than the Bar
-                // Exam's date.
-                self.updateCountdownForSelectedCycle()
+                // V261215 -- the countdown is deliberately NOT
+                // touched here.  It is the student's own exam
+                // countdown and must stay put while they browse the
+                // other cohorts' grades.
             })
             .disposed(by: disposeBag)
 
@@ -728,6 +739,30 @@ final class ScoreboardViewController: UIViewController {
 
     // MARK: - Countdown (unchanged from prior implementation)
 
+    /// Refresh the countdown for the student.
+    ///
+    /// V261215 -- the countdown is the STUDENT'S OWN exam, pinned to
+    /// their profile's `member_plan` and to nothing else.
+    ///
+    /// It is deliberately NOT driven by:
+    ///
+    ///   * the exam cycle (filter pill) the student happens to be
+    ///     browsing.  The pills are for filtering the GRADES list;
+    ///     browsing "Email & Zoom" must not change or hide the
+    ///     student's own exam countdown, and browsing "Baby Bar Jun"
+    ///     must not change a July student's countdown.
+    ///
+    ///   * `examLocation`, which is the app's content region (the
+    ///     California Bar vs. the UBE), not the student's exam.
+    ///
+    /// So a `babybarjun` student ALWAYS sees the 4th-Tuesday-of-June
+    /// countdown, a `babybaroct` student the 4th-Tuesday-of-October
+    /// one, and a TUTOR the Bar Exam countdown that rolls February ->
+    /// July -> February -- whichever pill is on screen.
+    ///
+    /// - Parameter memberPlan: the student's plan, from their Django
+    ///   profile (`Storage.profileInfo?.memberPlan`) or, for a guest,
+    ///   their in-app purchase (`CurrentMembershipType`).
     private func updateCountdown(for memberPlan: MemberPlan) {
         // A TUTOR never expires and never drops to Free.  Their
         // countdown follows the Bar Exam cycle instead: it rolls from
@@ -739,16 +774,7 @@ final class ScoreboardViewController: UIViewController {
             return
         }
 
-        // The Baby Bar (FYLSX) sits on the FOURTH Tuesday of June or
-        // October; the Bar Exam on the LAST Tuesday of its month.
-        //
-        // The countdown follows the SELECTED exam cycle first, so
-        // picking "Baby Bar Jun" shows the Baby Bar exam date, and
-        // falls back to the student's own plan otherwise.
-        if let config = countdownConfiguration(for: currentExamCycle) {
-            applyCountdown(config)
-            return
-        }
+        // The student's OWN plan decides the exam.
         guard let config = countdownConfiguration(for: memberPlan) else {
             countdownTimer?.invalidate()
             countdownTimer = nil
@@ -778,13 +804,6 @@ final class ScoreboardViewController: UIViewController {
         case .babyBarOctober:
             return (month: 10, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in October")
         }
-    }
-
-    /// Refresh the countdown for the cohort the student is looking
-    /// at, falling back to their own membership plan.
-    private func updateCountdownForSelectedCycle() {
-        let plan = Storage.profileInfo?.memberPlan ?? .free
-        updateCountdown(for: plan)
     }
 
     private func startCountdownTimer(forMonth month: Int) {
@@ -846,7 +865,20 @@ final class ScoreboardViewController: UIViewController {
         }
     }
 
-    private func countdownConfiguration(for memberPlan: MemberPlan) -> (month: Int, title: String, subtitle: String)? {
+    /// The countdown configuration for the student's OWN plan.
+    ///
+    /// V261215 -- this is the ONLY thing that decides the countdown.
+    ///
+    /// The plan comes from the student's Django profile
+    /// (`Storage.profileInfo?.memberPlan`), or from their in-app
+    /// purchase (`CurrentMembershipType`) for a guest.  It is
+    /// deliberately independent of the exam cycle (filter pill) being
+    /// browsed and of `examLocation`, so browsing the grades of
+    /// another cohort never moves the student's own countdown.
+    ///
+    /// It is `static` so the runtime harness can assert the mapping
+    /// directly, rather than inferring it from the rendered screen.
+    static func countdownConfiguration(forPlan memberPlan: MemberPlan) -> (month: Int, title: String, subtitle: String)? {
         switch memberPlan {
         case .proBarFeb:
             return (month: 2, title: "February Exam", subtitle: "Until the last Tuesday in February")
@@ -856,9 +888,13 @@ final class ScoreboardViewController: UIViewController {
             return (month: 6, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in June")
         case .babybarOct:
             return (month: 10, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in October")
-        default:
+        case .free:
             return nil
         }
+    }
+
+    private func countdownConfiguration(for memberPlan: MemberPlan) -> (month: Int, title: String, subtitle: String)? {
+        ScoreboardViewController.countdownConfiguration(forPlan: memberPlan)
     }
 
     private func formattedCountdown(until targetDate: Date, now: Date = Date()) -> String {

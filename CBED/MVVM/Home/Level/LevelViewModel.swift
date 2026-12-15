@@ -134,22 +134,46 @@ struct LevelViewModel: ViewModel {
         return levels.filter { ids.contains($0.id) }
     }
 
+    /// Whether the student is a Baby Bar student, as the view model
+    /// decides it.
+    ///
+    /// V261215 -- a test seam.  The harness needs to assert the
+    /// CA-Essay rule against the LIVE view model -- not only against
+    /// the pure filter -- so this exposes the same decision the Home
+    /// screen makes.
+    var isBabyBarStudentForTest: Bool { isBabyBarStudent }
+
     private func filteredHomeLevels(from levels: [LevelM]) -> [LevelM] {
-        let allowedIDs = Storage.examLocation.allowLevelIDs
+        LevelViewModel.filterHomeLevels(from: levels,
+                                        isBabyBarStudent: isBabyBarStudent,
+                                        canShowMixedMBESets: canShowMixedMBESets,
+                                        allowedIDs: Storage.examLocation.allowLevelIDs)
+    }
+
+    /// The pure level-list filter.
+    ///
+    /// V261215 -- the CA Essay Drills (9) are for the California
+    /// Bar, so a Baby Bar student never sees them.  The Baby Bar
+    /// (FYLSX) is 3 MBE subjects and essays; there is no California
+    /// essay component in it at all.
+    ///
+    /// The level list is built from the BACKEND's list, and the
+    /// California exam location's `allowLevelIDs` still contains 9,
+    /// so it has to be removed here.
+    ///
+    /// It is `static` and takes its inputs as arguments so the
+    /// runtime harness can assert the rule directly, rather than
+    /// inferring it from a rendered screen.
+    static func filterHomeLevels(from levels: [LevelM],
+                                  isBabyBarStudent: Bool,
+                                  canShowMixedMBESets: Bool,
+                                  allowedIDs: [Int]) -> [LevelM] {
         var filteredLevels = levels.filter { allowedIDs.contains($0.id) }
-        
+
         if !canShowMixedMBESets {
             filteredLevels.removeAll { $0.id == 40 }
         }
-        
-        // V261215 -- the CA Essay Drills (9) are for the California
-        // Bar, so a Baby Bar student never sees them.  The Baby Bar
-        // (FYLSX) is 3 MBE subjects and essays; there is no
-        // California essay component in it at all.
-        //
-        // The level list is built from the BACKEND's list, and the
-        // California exam location's `allowLevelIDs` still contains
-        // 9, so it has to be removed here.
+
         if isBabyBarStudent {
             filteredLevels.removeAll { $0.id == 9 }
         }
@@ -168,10 +192,23 @@ struct LevelViewModel: ViewModel {
     /// in-app purchase they made.  Both are checked, because the
     /// guest path has no `Storage.profileInfo` at all.
     private var isBabyBarStudent: Bool {
+        LevelViewModel.isBabyBarStudentForTest
+    }
+
+    /// Whether the student is on the California Baby Bar.
+    ///
+    /// Logged in, it is their membership plan; a guest, it is the
+    /// in-app purchase they made.  Both are checked, because the
+    /// guest path has no `Storage.profileInfo` at all.
+    ///
+    /// V261215 -- the EFFECTIVE plan: a Baby Bar student whose exam
+    /// has been sat is Free, and a Free student is not a Baby Bar
+    /// student.
+    ///
+    /// It is `static` so the runtime harness can assert the rule
+    /// directly against the live app state.
+    static var isBabyBarStudentForTest: Bool {
         if IsEnableLogin {
-            // V261215 -- the EFFECTIVE plan: a Baby Bar student whose
-            // exam has been sat is Free, and a Free student is not a
-            // Baby Bar student.
             guard let profile = Storage.profileInfo else { return false }
             switch MembershipExpiryService.effectivePlan(plan: profile.memberPlan,
                                                          isTutor: profile.isTutor || profile.isEmailZoom) {
