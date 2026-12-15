@@ -294,11 +294,14 @@ enum RoadTrack: CaseIterable {
     ///
     /// The Baby Bar is NOT a road to becoming an attorney: the
     /// student passes the FYLSX and moves on to 2L/3L/4L study.  So
-    /// the Baby Bar's road is a "Road to 2L / 2E", while the Standard
-    /// Bar and the NextGen UBE keep the "Road to Esquire".
+    /// the Baby Bar's road is a "Road to Rising 2L / 2E", while the
+    /// Standard Bar and the NextGen UBE keep the "Road to Esquire".
+    ///
+    /// The Baby Bar's LAST milestone is "Rising 2L / 2E", so the road
+    /// is named after the rank it actually ends on.
     var featureTitle: String {
         switch self {
-        case .babyBar: return "Road to 2L / 2E"
+        case .babyBar: return "Road to Rising 2L / 2E"
         case .standardBar, .nextGenUBE: return "Road to Esquire"
         }
     }
@@ -637,12 +640,22 @@ struct RoadProgress {
     /// empty road gives the banner a valid `0/56` progress, the first
     /// rank, and a valid active stone, so the view never has to guard
     /// against a missing progress object.
-    static let empty = RoadProgress(stones: [],
-                                    zones: [],
-                                    track: RoadTrack.current,
-                                    completedCount: 0,
-                                    earnedRank: .firstYearStudent,
-                                    targetRank: .firstYearStudent)
+    ///
+    /// It is a COMPUTED PROPERTY, not a `static let`, because the
+    /// track it names depends on WHO IS SIGNED IN.  As a `static let`
+    /// it was built once -- on first access -- and then cached for
+    /// the life of the process.  If the first access happened before
+    /// the profile was loaded, the cached value carried the STANDARD
+    /// track, so the banner read "Road to Esquire / 0/56" for a Baby
+    /// Bar student and the map rendered 56 stones instead of 21.
+    static var empty: RoadProgress {
+        RoadProgress(stones: [],
+                     zones: [],
+                     track: RoadTrack.current,
+                     completedCount: 0,
+                     earnedRank: .firstYearStudent,
+                     targetRank: .firstYearStudent)
+    }
 
     /// The stone the student is currently on.
     var activeStone: RoadStone? {

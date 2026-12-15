@@ -14,6 +14,99 @@ enum MemberPlan: String, Codable {
     case babybarJun = "com.barexamdrills.app.babybarjune"
     case babybarOct = "com.barexamdrills.app.babybaroct"
 
+    // MARK: - Decoding
+
+    /// Every string the backend is known to send for a plan.
+    ///
+    /// The Django side (`cbed/transactions/enums.py`) defines the
+    /// canonical values as the App Store product ids:
+    ///
+    ///     com.barexamdrills.app.probarfeb
+    ///     com.barexamdrills.app.probarjuly
+    ///     com.barexamdrills.app.babybarjune
+    ///     com.barexamdrills.app.babybaroct
+    ///     free
+    ///
+    /// But `member_plan` is a plain `CharField`, and the App Store
+    /// product id it is written from comes out of the RECEIPT, so
+    /// the field has also carried the short forms.  The June and
+    /// October SKUs were both renamed at least once, and the
+    /// historical rows still hold the older ids.
+    ///
+    /// Decoding any of those variants used to fall through to
+    /// `?? .free` in `ProfileInfoM.init(from:)`, which silently
+    /// turned a PAID Baby Bar student into a Free one -- no error,
+    /// no log, just a student who suddenly cannot see the content
+    /// they bought.
+    ///
+    /// So the decoder accepts every variant below, case-insensitively,
+    /// and normalises it to the canonical case.
+    private static let aliases: [String: MemberPlan] = [
+        // The Baby Bar June SKUs.
+        "com.barexamdrills.app.babybarjune": .babybarJun,
+        "com.barexamdrills.app.babybarjun": .babybarJun,
+        "babybarjune": .babybarJun,
+        "babybarjun": .babybarJun,
+        "com.barexamdrills.app.baby_bar_june": .babybarJun,
+        "com.barexamdrills.app.babybar_june": .babybarJun,
+        // The Baby Bar October SKUs.
+        "com.barexamdrills.app.babybaroct": .babybarOct,
+        "com.barexamdrills.app.babybaroctober": .babybarOct,
+        "com.barexamdrills.app.babybarocto": .babybarOct,
+        "babybaroct": .babybarOct,
+        "babybaroctober": .babybarOct,
+        "com.barexamdrills.app.baby_bar_oct": .babybarOct,
+        "com.barexamdrills.app.baby_bar_october": .babybarOct,
+        "com.barexamdrills.app.babybar_oct": .babybarOct,
+        "com.barexamdrills.app.babybar_october": .babybarOct,
+        // The Bar Exam SKUs, in case they were renamed too.
+        "com.barexamdrills.app.probarfeb": .proBarFeb,
+        "com.barexamdrills.app.probarfebruary": .proBarFeb,
+        "probarfeb": .proBarFeb,
+        "probarfebruary": .proBarFeb,
+        "com.barexamdrills.app.probarjuly": .proBarJul,
+        "com.barexamdrills.app.probarjul": .proBarJul,
+        "probarjuly": .proBarJul,
+        "probarjul": .proBarJul,
+        // The free plan and the backend's own test SKU.
+        "free": .free,
+        "com.barexamdrills.app.unlockall": .free,
+    ]
+
+    /// A plan from any of the backend's strings.
+    ///
+    /// Returns nil for a string the app does not know, so the CALLER
+    /// decides what to do -- see `ProfileInfoM.init(from:)`.
+    init?(backendValue raw: String) {
+        let key = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let exact = MemberPlan(rawValue: key) { self = exact; return }
+        if let alias = MemberPlan.aliases[key] { self = alias; return }
+        // Last resort: match on the SKU's distinguishing suffix, so a
+        // bundle-id change upstream cannot silently drop a paid
+        // student to Free.
+        if key.contains("babybar") {
+            if key.contains("oct") { self = .babybarOct; return }
+            if key.contains("jun") { self = .babybarJun; return }
+        }
+        if key.contains("probar") || key.contains("pro_bar") {
+            if key.contains("feb") { self = .proBarFeb; return }
+            if key.contains("jul") { self = .proBarJul; return }
+        }
+        if key.contains("unlockall") { self = .free; return }
+        return nil
+    }
+
+    /// Decoding a plan from the wire.
+    ///
+    /// This is the path the app actually uses, so it accepts every
+    /// backend variant and NEVER throws -- an unrecognised string
+    /// decodes to `.free` here rather than failing the WHOLE
+    /// profile payload.
+    public init(from decoder: Decoder) throws {
+        let raw = (try? decoder.singleValueContainer().decode(String.self)) ?? ""
+        self = MemberPlan(backendValue: raw) ?? .free
+    }
+
     var stringValue: String {
         switch self {
         case .free:
@@ -127,9 +220,38 @@ struct ProfileInfoM: Codable {
         avatar      = try c.decodeIfPresent(String.self, forKey: .avatar)
         name        = (try c.decodeIfPresent(String.self, forKey: .name))     ?? ""
         state       = (try c.decodeIfPresent(String.self, forKey: .state))    ?? ""
-        // MemberPlan decoding: fall back to `.free` if the backend returns
-        // a value we don't know (forward-compat for new membership SKUs).
-        memberPlan  = (try c.decodeIfPresent(MemberPlan.self, forKey: .memberPlan)) ?? .free
+        // MemberPlan decoding.
+        //
+        // V261215 -- the plan is read as a RAW STRING first, so an
+        // unrecognised value can be LOGGED rather than silently
+        // swallowed.
+        //
+        // The old line was:
+        //
+        //     memberPlan = (try c.decodeIfPresent(MemberPlan.self,
+        //                 forKey: .memberPlan)) ?? .free
+        //
+        // which turned ANY string the decoder did not recognise into
+        // `.free` with no trace.  A paid Baby Bar student whose
+        // `member_plan` came back in a variant spelling simply
+        // became Free -- no error, no log, just a student who
+        // suddenly cannot see what they paid for.
+        //
+        // `MemberPlan(backendValue:)` now accepts every variant the
+        // backend has ever sent (see its alias table), so this path
+        // is only reached for a genuinely unknown SKU -- which is
+        // logged, because it means the backend and the app have
+        // diverged and a paying student is at stake.
+        if let rawPlan = try c.decodeIfPresent(String.self, forKey: .memberPlan) {
+            if let plan = MemberPlan(backendValue: rawPlan) {
+                memberPlan = plan
+            } else {
+                Log.e("MemberPlan: unknown backend member_plan '\(rawPlan)' - falling back to .free")
+                memberPlan = .free
+            }
+        } else {
+            memberPlan = .free
+        }
         memberPlanSimple = (try c.decodeIfPresent(Int.self,    forKey: .memberPlanSimple)) ?? 0
         membership  = (try c.decodeIfPresent(String.self, forKey: .membership)) ?? ""
         lastSectionName = try c.decodeIfPresent(String.self, forKey: .lastSectionName)

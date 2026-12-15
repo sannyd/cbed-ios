@@ -237,6 +237,7 @@ enum RoadExamPolicy {
     ///   expire (Free, or no server date to go on).
     static func expiryDate(plan: MemberPlan,
                     membershipExpiry: Date? = nil,
+                    referenceDate: Date = Date(),
                     calendar: Calendar = RoadExamPolicy.calendar) -> Date? {
         guard let exam = RoadExam.forPlan(plan) else { return nil }
         guard let expiry = membershipExpiry else { return nil }
@@ -249,11 +250,35 @@ enum RoadExamPolicy {
             return exam.date(inYear: serverYear, calendar: calendar)
         }
 
-        // A legacy row, where `membership` is the signup default
-        // rather than a purchase date (the backend only sets it at
-        // purchase time).  The server's own date is all there is to
-        // go on.
-        return RoadExamPolicy.startOfDay(expiry, calendar: calendar)
+        // A LEGACY row, where `membership` is the signup default
+        // rather than a purchase date.
+        //
+        // `membership` is a `DateTimeField(default=timezone.now)`, so
+        // every account that has NOT bought a plan carries the day it
+        // was CREATED -- in an arbitrary month, usually not the
+        // exam's month.
+        //
+        // The old rule read those rows as "the server's own date is
+        // the expiry", which expired them the day after they signed
+        // up.  The real October Baby Bar account on the backend
+        // (`sanny.do@gmail.com`, `membership = 2023-03-18`) was
+        // therefore read as EXPIRED and the app showed it as `.free`
+        // -- a paying student with no access and no explanation.
+        //
+        // So a `membership` date that is NOT in the exam's month is
+        // treated as the SIGNUP DATE, not as an expiry.  The plan
+        // then runs to the NEXT occurrence of its own exam, which is
+        // what a student who bought it is actually sitting.
+        //
+        // The reference is NOW, not the signup date: the row does not
+        // say when they bought the plan, and the only date that
+        // answers "which exam are they sitting?" is the one coming
+        // up.  Anchoring on the signup date would have expired the
+        // October Baby Bar account in October 2023.
+        guard let next = exam.nextDate(after: referenceDate, calendar: calendar) else {
+            return exam.date(inYear: serverYear, calendar: calendar)
+        }
+        return next
     }
 
     /// Whether a paid plan has EXPIRED.
@@ -275,7 +300,9 @@ enum RoadExamPolicy {
         if isTutor { return false }
 
         // Free has nothing to expire.
-        guard let expiry = expiryDate(plan: plan, membershipExpiry: membershipExpiry) else {
+        guard let expiry = expiryDate(plan: plan,
+                                      membershipExpiry: membershipExpiry,
+                                      referenceDate: referenceDate) else {
             return false
         }
 
