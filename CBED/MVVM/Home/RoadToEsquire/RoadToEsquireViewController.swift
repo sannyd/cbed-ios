@@ -34,11 +34,18 @@ final class RoadToEsquireViewController: UIViewController {
     private let headerView = RoadToEsquireHeaderView()
     private let picker = RoadToEsquireAvatarPicker()
 
+    /// The winding road drawn behind the stepping-stones.
+    private let pathView = RoadPathView()
+
     private var stoneViews: [Int: RoadStoneView] = [:]
     private var pulsingViews: [RoadStoneView] = []
 
     /// The avatar image used by the pulsing stone.
     private var currentAvatarImage: UIImage?
+
+    /// The most recent progress, kept so the level headers can be
+    /// re-rendered when the avatar style changes.
+    private var latestProgress: RoadProgress?
 
     // MARK: - Life cycle
 
@@ -65,15 +72,37 @@ final class RoadToEsquireViewController: UIViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         firePendingZoneCelebrationIfNeeded()
+        // The road's geometry depends on the stones' real on-screen
+        // positions, which are not known until the view has been laid
+        // out.  Re-apply them once the screen is on.
+        if let progress = latestProgress {
+            applyRoadLayout(progress: progress)
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        // The first render happens inside `viewDidLoad`, before the
+        // scroll view has been laid out — the stack's width is still
+        // zero there, so the wave amplitude and every stone position
+        // were wrong. Re-apply the layout once the geometry is real.
+        guard !isApplyingRoadLayout, let progress = latestProgress else { return }
+        applyRoadLayout(progress: progress)
+
+        // The scroll view lays out its CONTENT lazily, so the stack can
+        // still change width after this callback returns. Do one more
+        // pass on the next runloop turn, when the content has settled.
+        DispatchQueue.main.async { [weak self] in
+            guard let self,
+                  let p = self.latestProgress,
+                  !self.isApplyingRoadLayout else { return }
+            self.applyRoadLayout(progress: p)
+        }
     }
 
     // MARK: - Build UI
 
     private func buildUI() {
-        headerView.onAvatarTapped = { [weak self] in
-            self?.presentAvatarPicker()
-        }
-
         stack.axis = .vertical
         stack.spacing = 0
         stack.alignment = .fill
@@ -85,6 +114,8 @@ final class RoadToEsquireViewController: UIViewController {
         view.addSubview(headerView)
         view.addSubview(scrollView)
         scrollView.addSubview(contentView)
+        // The road is drawn FIRST so it sits BEHIND the stones.
+        contentView.addSubview(pathView)
         contentView.addSubview(stack)
         view.addSubview(picker)
         picker.isHidden = true
@@ -108,6 +139,12 @@ final class RoadToEsquireViewController: UIViewController {
             make.top.equalToSuperview().offset(8)
             make.leading.trailing.equalToSuperview().inset(20)
             make.bottom.equalToSuperview().offset(-24)
+        }
+
+        // The path fills the whole content area, so the road runs from
+        // the first stone to the last.
+        pathView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
         }
 
         picker.snp.makeConstraints { make in
@@ -147,7 +184,6 @@ final class RoadToEsquireViewController: UIViewController {
         output
             .avatarStyle
             .drive(onNext: { [weak self] style in
-                self?.headerView.configure(style: style)
                 self?.refreshAvatars(style: style)
             })
             .disposed(by: disposeBag)
@@ -164,6 +200,7 @@ final class RoadToEsquireViewController: UIViewController {
     // MARK: - Render
 
     private func render(progress: RoadProgress) {
+        latestProgress = progress
         // The stone list is rebuilt only when the SET of stones changed
         // (first load, or the bank itself changed). Otherwise the
         // existing views are updated in place, so a progress refresh
@@ -183,6 +220,7 @@ final class RoadToEsquireViewController: UIViewController {
             stoneView.configure(stone: stone, avatarImage: currentAvatarImage)
         }
         headerView.configure(progress: progress, style: Storage.resolvedAvatarStyle)
+        applyRoadLayout(progress: progress)
     }
 
     private func rebuildStones(progress: RoadProgress) {
@@ -193,10 +231,19 @@ final class RoadToEsquireViewController: UIViewController {
         stoneViews.removeAll()
         pulsingViews.removeAll()
 
+        let style = Storage.resolvedAvatarStyle
+
         for zone in progress.zones {
             let zoneHeader = RoadToEsquireZoneHeaderView()
+            zoneHeader.onPreviewTapped = { [weak self] in
+                self?.presentAvatarPicker()
+            }
+            // A level's rank is unlocked once its zone is complete.
+            let isUnlocked = zone.stones.allSatisfy { $0.isCompleted }
             zoneHeader.configure(zone: zone,
-                                 completedCount: zone.stones.filter { $0.isCompleted }.count)
+                                 completedCount: zone.stones.filter { $0.isCompleted }.count,
+                                 style: style,
+                                 isUnlocked: isUnlocked)
             stack.addArrangedSubview(zoneHeader)
 
             for stone in zone.stones {
@@ -211,7 +258,87 @@ final class RoadToEsquireViewController: UIViewController {
             }
         }
 
+        // The header must be configured on the FIRST render too. It
+        // used to be configured only by `updateStones`, which runs
+        // after a rebuild — so on the first load the earned rank, the
+        // "8/56" count and the progress bar were never set.
+        headerView.configure(progress: progress, style: style)
+
         startPulsing()
+        applyRoadLayout(progress: progress)
+    }
+
+    /// Lay the stones out along the road's curve and hand the path view
+    /// everything it needs to draw the road itself.
+    ///
+    /// This runs AFTER the stack has been laid out, because the path
+    /// view needs each stone's real on-screen position.
+    /// Guards against infinite recursion: `applyRoadLayout` calls
+    /// `layoutIfNeeded`, which can trigger `viewDidLayoutSubviews`,
+    /// which calls `applyRoadLayout` again.
+    private var isApplyingRoadLayout = false
+
+    private func applyRoadLayout(progress: RoadProgress) {
+        guard !isApplyingRoadLayout else { return }
+        isApplyingRoadLayout = true
+        defer { isApplyingRoadLayout = false }
+
+        view.layoutIfNeeded()
+
+        // The stones swing left and right along a sine wave, so the
+        // road visibly winds instead of running straight down. The
+        // offset is relative to the stone's lane centre, so the wave
+        // stays inside the lane on BOTH sides and no stone can be
+        // pushed off the edge of the screen.
+        // The scroll view lays out its content lazily, so the stack
+        // (and the path view) may still have their pre-layout geometry
+        // here. Force the content view to settle FIRST, or every
+        // stone position and every recorded road centre is wrong.
+        view.layoutIfNeeded()
+        scrollView.layoutIfNeeded()
+        contentView.layoutIfNeeded()
+
+        let laneWidth = stack.bounds.width
+        // The stack has no width until the scroll view has been laid
+        // out. Applying the wave then would place every stone wrongly
+        // and record wrong centres for the road.
+        guard laneWidth > 0, pathView.bounds.width > 0 else { return }
+        let amplitude = max(20, min(52, laneWidth * 0.145))
+        for stone in progress.stones {
+            guard let stoneView = stoneViews[stone.order] else { continue }
+            // One FULL sine wave per zone, so each group of 8 stones
+            // traces a complete S. Stone 1 starts dead centre.
+            let phase = CGFloat(stone.order - 1) * (2 * .pi / CGFloat(RoadProgress.stonesPerZone))
+            stoneView.setLaneOffset(sin(phase) * amplitude)
+        }
+
+        view.layoutIfNeeded()
+        scrollView.layoutIfNeeded()
+        contentView.layoutIfNeeded()
+
+        // The path is drawn THROUGH the stones, so its control points
+        // have to be the stones' real positions in the PATH VIEW's own
+        // coordinate space. Computing a second, independent wave here
+        // (as this used to) put the road on the far side of the screen
+        // from the stones it was supposed to connect.
+        pathView.setStones(progress.stones,
+                           completedThrough: progress.completedCount)
+        pathView.stoneCenterProvider = { [weak self] order in
+            guard let self,
+                  let stoneView = self.stoneViews[order],
+                  stoneView.superview != nil else { return nil }
+            return stoneView.center(in: self.pathView)
+        }
+        for stone in progress.stones {
+            guard let stoneView = stoneViews[stone.order],
+                  stoneView.superview != nil else { continue }
+            pathView.registerStoneCenter(stoneView.center(in: pathView),
+                                         for: stone.order)
+        }
+        // The road's own frame does not change when the stack settles,
+        // so nothing else would trigger the redraw that picks up the
+        // stones' final positions.
+        pathView.setNeedsDisplay()
     }
 
     private func refreshAvatars(style: AvatarStyle) {
@@ -219,6 +346,24 @@ final class RoadToEsquireViewController: UIViewController {
         for (order, stoneView) in stoneViews {
             stoneView.setAvatarImage(currentAvatarImage)
             _ = order
+        }
+        // The level headers show the rank artwork too, so they have to
+        // be re-rendered when the style changes.
+        refreshZonePreviews(style: style)
+    }
+
+    /// Re-render every level header's rank preview badge.
+    private func refreshZonePreviews(style: AvatarStyle) {
+        guard let progress = latestProgress else { return }
+        var index = 0
+        for view in stack.arrangedSubviews {
+            guard let header = view as? RoadToEsquireZoneHeaderView else { continue }
+            let zone = progress.zones[index]
+            index += 1
+            header.configure(zone: zone,
+                             completedCount: zone.stones.filter { $0.isCompleted }.count,
+                             style: style,
+                             isUnlocked: zone.stones.allSatisfy { $0.isCompleted })
         }
     }
 
@@ -279,14 +424,165 @@ final class RoadToEsquireViewController: UIViewController {
     }
 }
 
+// MARK: - Road path
+
+/// The winding path that connects the stepping-stones.
+///
+/// The path is drawn in ONE view that sits BEHIND every stone, so the
+/// stones stay individually tappable and the path reads as a single
+/// continuous road.
+///
+/// The x-offset of the path at each stone is a smooth sine wave, so
+/// the road curves left and right rather than running straight down
+/// the screen. The segment BEFORE the student's active stone is
+/// glowing gold; the segment after it is muted slate.
+final class RoadPathView: UIView {
+
+    /// The path view fills the whole map area, so it MUST be
+    /// transparent. A UIView with a nil background color still renders
+    /// BLACK if it is opaque, which turned the entire map black.
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        backgroundColor = .clear
+        isOpaque = false
+    }
+
+    /// The y position of each stone's centre, in this view's
+    /// coordinates. Filled in by the view controller as the stones are
+    /// laid out.
+    private var stoneCenters: [Int: CGPoint] = [:]
+
+    /// Asks the view controller for a stone's current centre.
+    ///
+    /// The stone positions are fetched at DRAW time rather than pushed
+    /// once, because the scroll view's content geometry is not final
+    /// when the stones are first built. A centre captured too early
+    /// puts the road somewhere the stones are not.
+    var stoneCenterProvider: ((Int) -> CGPoint?)?
+
+    /// The order of the last stone that has been completed.
+    private var completedThrough = 0
+
+    private let pathWidth: CGFloat = 7
+    /// The travelled part of the road: warm gold, matching the
+    /// artwork's gold-on-navy palette.
+    private let gold = UIColor(red: 0.85, green: 0.68, blue: 0.28, alpha: 1)
+    /// The road ahead: muted slate.
+    private let slate = UIColor.systemGray4
+
+    func setStones(_ stones: [RoadStone], completedThrough completed: Int) {
+        stoneCenters.removeAll()
+        completedThrough = completed
+        setNeedsLayout()
+        setNeedsDisplay()
+    }
+
+    /// How many stones the path knows about. Used by the runtime
+    /// harness to confirm the road covers every stone.
+    var registeredStoneCount: Int { stoneCenters.count }
+
+    /// The stone centres the road is drawn through, by stone order.
+    ///
+    /// The road's control points ARE these points, so this is exactly
+    /// what the harness needs to confirm the road passes through the
+    /// stones rather than beside them.
+    var registeredCenters: [Int: CGPoint] { stoneCenters }
+
+    /// Record a stone's centre so the path can be drawn through it.
+    func registerStoneCenter(_ center: CGPoint, for order: Int) {
+        stoneCenters[order] = center
+        setNeedsDisplay()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        refreshStoneCenters()
+        setNeedsDisplay()
+    }
+
+    /// Re-read every stone's centre from the live view hierarchy.
+    private func refreshStoneCenters() {
+        guard let provider = stoneCenterProvider else { return }
+        for order in stoneCenters.keys.sorted() {
+            if let c = provider(order) {
+                stoneCenters[order] = c
+            }
+        }
+    }
+
+    override func draw(_ rect: CGRect) {
+        // Draw against the stones' CURRENT positions.
+        refreshStoneCenters()
+        guard stoneCenters.count > 1 else { return }
+
+        // Draw the path as a smooth curve through every stone's
+        // centre. A cubic curve per segment gives a continuous
+        // winding ribbon rather than a chain of straight lines.
+        let orders = stoneCenters.keys.sorted()
+        for index in 1..<orders.count {
+            let order = orders[index]
+            guard let a = stoneCenters[orders[index - 1]],
+                  let b = stoneCenters[order] else { continue }
+
+            let ax = a.x
+            let bx = b.x
+
+            // The completed segment glows gold; the rest is slate.
+            let isDone = order <= completedThrough
+            let color = isDone ? gold : slate
+
+            // A soft glow under the completed segments.
+            if isDone {
+                let glow = color.withAlphaComponent(0.30)
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: ax, y: a.y))
+                path.addCurve(to: CGPoint(x: bx, y: b.y),
+                              controlPoint1: CGPoint(x: ax + (bx - ax) * 0.45, y: a.y),
+                              controlPoint2: CGPoint(x: bx - (bx - ax) * 0.45, y: b.y))
+                path.lineWidth = pathWidth * 2.4
+                path.lineCapStyle = .round
+                glow.setStroke()
+                path.stroke()
+            }
+
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: ax, y: a.y))
+            path.addCurve(to: CGPoint(x: bx, y: b.y),
+                          controlPoint1: CGPoint(x: ax + (bx - ax) * 0.45, y: a.y),
+                          controlPoint2: CGPoint(x: bx - (bx - ax) * 0.45, y: b.y))
+            path.lineWidth = pathWidth
+            path.lineCapStyle = .round
+            color.setStroke()
+            path.stroke()
+
+            // Small gold "footprint" ticks on the completed segments,
+            // so the road reads as travelled.
+            if isDone {
+                let tick = UIBezierPath()
+                let midX = (ax + bx) / 2
+                let midY = (a.y + b.y) / 2
+                tick.move(to: CGPoint(x: midX - 5, y: midY))
+                tick.addLine(to: CGPoint(x: midX + 5, y: midY))
+                tick.lineWidth = 2
+                tick.lineCapStyle = .round
+                color.setStroke()
+                tick.stroke()
+            }
+        }
+    }
+}
+
 // MARK: - Header
 
 /// The map's header: the avatar, the rank, and the progress bar.
 final class RoadToEsquireHeaderView: UIView {
 
-    var onAvatarTapped: (() -> Void)?
-
-    private let avatarButton = UIButton(type: .custom)
     private let titleLabel = UILabel()
     private let rankLabel = UILabel()
     private let progressTrack = UIView()
@@ -323,20 +619,11 @@ final class RoadToEsquireHeaderView: UIView {
 
         progressFill.backgroundColor = UIColor(named: "Primary Blue") ?? .systemBlue
 
-        avatarButton.addTarget(self, action: #selector(handleAvatarTapped), for: .touchUpInside)
-
-        addSubview(avatarButton)
         addSubview(titleLabel)
         addSubview(rankLabel)
         addSubview(countLabel)
         addSubview(progressTrack)
         progressTrack.addSubview(progressFill)
-
-        avatarButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(20)
-            make.top.equalToSuperview().offset(12)
-            make.width.height.equalTo(52)
-        }
 
         countLabel.snp.makeConstraints { make in
             make.trailing.equalToSuperview().offset(-20)
@@ -344,7 +631,7 @@ final class RoadToEsquireHeaderView: UIView {
         }
 
         titleLabel.snp.makeConstraints { make in
-            make.leading.equalTo(avatarButton.snp.trailing).offset(12)
+            make.leading.equalToSuperview().offset(20)
             make.trailing.lessThanOrEqualTo(countLabel.snp.leading).offset(-8)
             make.top.equalToSuperview().offset(14)
         }
@@ -368,13 +655,7 @@ final class RoadToEsquireHeaderView: UIView {
         }
     }
 
-    func configure(style: AvatarStyle) {
-        avatarButton.setImage(RoadRank.esquire.image(style: style), for: .normal)
-        avatarButton.imageView?.contentMode = .scaleAspectFit
-    }
-
     func configure(progress: RoadProgress, style: AvatarStyle) {
-        configure(style: style)
         rankLabel.text = progress.earnedRank.title
         countLabel.text = "\(progress.completedCount)/\(RoadProgress.totalStones)"
         progressWidthConstraint?.update(offset: 0)
@@ -382,9 +663,6 @@ final class RoadToEsquireHeaderView: UIView {
         progressWidthConstraint?.update(offset: progressTrack.bounds.width * progress.progressFraction)
     }
 
-    @objc private func handleAvatarTapped() {
-        onAvatarTapped?()
-    }
 }
 
 // MARK: - Zone header
@@ -392,9 +670,14 @@ final class RoadToEsquireHeaderView: UIView {
 /// The header for one of the 7 zones.
 final class RoadToEsquireZoneHeaderView: UIView {
 
+    /// Called when the student taps the rank preview badge.
+    var onPreviewTapped: (() -> Void)?
+
     private let titleLabel = UILabel()
     private let subtitleLabel = UILabel()
     private let rankBadge = UILabel()
+    private let landmarkIcon = RoadLandmarkIconView()
+    private let previewBadge = RoadRankPreviewBadgeView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -420,17 +703,40 @@ final class RoadToEsquireZoneHeaderView: UIView {
         rankBadge.layer.cornerRadius = 10
         rankBadge.clipsToBounds = true
 
+        previewBadge.onTap = { [weak self] in
+            self?.onPreviewTapped?()
+        }
+
+        addSubview(landmarkIcon)
         addSubview(titleLabel)
         addSubview(subtitleLabel)
         addSubview(rankBadge)
+        addSubview(previewBadge)
+
+        // The landmark icon leads the header.
+        landmarkIcon.snp.makeConstraints { make in
+            make.leading.equalToSuperview()
+            make.top.equalToSuperview().offset(14)
+            make.width.height.equalTo(34)
+        }
 
         titleLabel.snp.makeConstraints { make in
-            make.leading.equalToSuperview()
+            make.leading.equalTo(landmarkIcon.snp.trailing).offset(10)
             make.top.equalToSuperview().offset(18)
         }
 
-        rankBadge.snp.makeConstraints { make in
+        // The rank preview badge shows the rank's own artwork, so the
+        // student sees the GEAR they are working toward. It is
+        // trailing, and the text badge sits next to it.
+        previewBadge.snp.makeConstraints { make in
             make.trailing.equalToSuperview()
+            make.centerY.equalTo(titleLabel)
+            make.width.equalTo(46)
+            make.height.equalTo(46)
+        }
+
+        rankBadge.snp.makeConstraints { make in
+            make.trailing.equalTo(previewBadge.snp.leading).offset(-8)
             make.centerY.equalTo(titleLabel)
             make.width.equalTo(96)
             make.height.equalTo(20)
@@ -443,10 +749,286 @@ final class RoadToEsquireZoneHeaderView: UIView {
         }
     }
 
-    func configure(zone: RoadZone, completedCount: Int) {
+    func configure(zone: RoadZone, completedCount: Int, style: AvatarStyle, isUnlocked: Bool) {
         titleLabel.text = "Level \(zone.level)"
         subtitleLabel.text = "\(completedCount) of \(RoadProgress.stonesPerZone) complete"
         rankBadge.text = "  \(zone.rank.title)  "
+        rankBadge.backgroundColor = isUnlocked
+            ? (UIColor(named: "Primary Blue") ?? .systemBlue)
+            : .systemGray4
+        rankBadge.textColor = isUnlocked ? .white : .secondaryLabel
+        landmarkIcon.configure(level: zone.level, unlocked: isUnlocked)
+        previewBadge.configure(rank: zone.rank, style: style, unlocked: isUnlocked)
+    }
+}
+
+// MARK: - Landmark icon
+
+/// The landmark that marks each Level's header.
+///
+/// The glyphs are DRAWN with Core Graphics rather than shipped as
+/// image files: seven small vectors cost nothing in the bundle, stay
+/// crisp at any size, and can be tinted to show locked vs unlocked.
+final class RoadLandmarkIconView: UIView {
+
+    private var level = 1
+    private var unlocked = false
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        backgroundColor = .clear
+        isOpaque = false
+    }
+
+    func configure(level: Int, unlocked: Bool) {
+        self.level = level
+        self.unlocked = unlocked
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        let tint = unlocked
+            ? (UIColor(named: "Primary Blue") ?? .systemBlue)
+            : .systemGray3
+
+        // A rounded plaque behind the glyph.
+        let plaque = UIBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1),
+                                  cornerRadius: 9)
+        tint.withAlphaComponent(unlocked ? 0.14 : 0.08).setFill()
+        plaque.fill()
+        tint.setStroke()
+        plaque.lineWidth = 1.5
+        plaque.stroke()
+
+        let ctx = UIGraphicsGetCurrentContext()
+        ctx?.saveGState()
+        tint.setStroke()
+        ctx?.setLineWidth(2.0)
+        ctx?.setLineCap(.round)
+        ctx?.setLineJoin(.round)
+
+        // Translate to the centre and scale to a 24x24 design grid.
+        let s = min(bounds.width, bounds.height) / 26.0
+        ctx?.translateBy(x: bounds.midX, y: bounds.midY)
+        ctx?.scaleBy(x: s, y: s)
+        ctx?.translateBy(x: -12, y: -12)
+
+        switch level {
+        case 1: drawBook(ctx)
+        case 2: drawBriefcase(ctx)
+        case 3: drawCap(ctx)
+        case 4: drawHeadphones(ctx)
+        case 5: drawShield(ctx)
+        case 6: drawGavel(ctx)
+        default: drawScales(ctx)
+        }
+
+        ctx?.restoreGState()
+    }
+
+    // Each glyph is drawn on a 24x24 grid.
+    private func drawBook(_ ctx: CGContext?) {
+        ctx?.move(to: CGPoint(x: 4, y: 5))
+        ctx?.addLine(to: CGPoint(x: 11, y: 5))
+        ctx?.addLine(to: CGPoint(x: 11, y: 19))
+        ctx?.addLine(to: CGPoint(x: 4, y: 19))
+        ctx?.closePath()
+        ctx?.move(to: CGPoint(x: 13, y: 5))
+        ctx?.addLine(to: CGPoint(x: 20, y: 5))
+        ctx?.addLine(to: CGPoint(x: 20, y: 19))
+        ctx?.addLine(to: CGPoint(x: 13, y: 19))
+        ctx?.closePath()
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 12, y: 5)); ctx?.addLine(to: CGPoint(x: 12, y: 19))
+        ctx?.strokePath()
+    }
+
+    private func drawBriefcase(_ ctx: CGContext?) {
+        ctx?.move(to: CGPoint(x: 3, y: 8))
+        ctx?.addLine(to: CGPoint(x: 21, y: 8))
+        ctx?.addLine(to: CGPoint(x: 21, y: 19))
+        ctx?.addLine(to: CGPoint(x: 3, y: 19))
+        ctx?.closePath()
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 9, y: 8))
+        ctx?.addLine(to: CGPoint(x: 9, y: 5))
+        ctx?.addLine(to: CGPoint(x: 15, y: 5))
+        ctx?.addLine(to: CGPoint(x: 15, y: 8))
+        ctx?.strokePath()
+    }
+
+    private func drawCap(_ ctx: CGContext?) {
+        ctx?.move(to: CGPoint(x: 2, y: 10))
+        ctx?.addLine(to: CGPoint(x: 12, y: 5))
+        ctx?.addLine(to: CGPoint(x: 22, y: 10))
+        ctx?.addLine(to: CGPoint(x: 12, y: 15))
+        ctx?.closePath()
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 6, y: 12)); ctx?.addLine(to: CGPoint(x: 6, y: 19))
+        ctx?.addCurve(to: CGPoint(x: 18, y: 19), control1: CGPoint(x: 6, y: 22),
+                      control2: CGPoint(x: 18, y: 22))
+        ctx?.strokePath()
+    }
+
+    private func drawHeadphones(_ ctx: CGContext?) {
+        ctx?.move(to: CGPoint(x: 4, y: 13))
+        ctx?.addCurve(to: CGPoint(x: 20, y: 13), control1: CGPoint(x: 4, y: 4),
+                      control2: CGPoint(x: 20, y: 4))
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 4, y: 13)); ctx?.addLine(to: CGPoint(x: 4, y: 19))
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 20, y: 13)); ctx?.addLine(to: CGPoint(x: 20, y: 19))
+        ctx?.strokePath()
+        ctx?.addRect(CGRect(x: 2.5, y: 12, width: 4, height: 8))
+        ctx?.addRect(CGRect(x: 17.5, y: 12, width: 4, height: 8))
+        ctx?.strokePath()
+    }
+
+    private func drawShield(_ ctx: CGContext?) {
+        ctx?.move(to: CGPoint(x: 12, y: 3))
+        ctx?.addLine(to: CGPoint(x: 20, y: 6))
+        ctx?.addLine(to: CGPoint(x: 20, y: 12))
+        ctx?.addCurve(to: CGPoint(x: 12, y: 21), control1: CGPoint(x: 20, y: 18),
+                      control2: CGPoint(x: 15, y: 21))
+        ctx?.addCurve(to: CGPoint(x: 4, y: 12), control1: CGPoint(x: 9, y: 21),
+                      control2: CGPoint(x: 4, y: 18))
+        ctx?.addLine(to: CGPoint(x: 4, y: 6))
+        ctx?.closePath()
+        ctx?.strokePath()
+    }
+
+    private func drawGavel(_ ctx: CGContext?) {
+        ctx?.move(to: CGPoint(x: 3, y: 21)); ctx?.addLine(to: CGPoint(x: 15, y: 9))
+        ctx?.strokePath()
+        ctx?.saveGState()
+        ctx?.translateBy(x: 14, y: 8)
+        ctx?.rotate(by: -.pi / 4)
+        ctx?.addRect(CGRect(x: -3, y: -8, width: 6, height: 11))
+        ctx?.strokePath()
+        ctx?.restoreGState()
+    }
+
+    private func drawScales(_ ctx: CGContext?) {
+        ctx?.move(to: CGPoint(x: 12, y: 5)); ctx?.addLine(to: CGPoint(x: 12, y: 19))
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 4, y: 8)); ctx?.addLine(to: CGPoint(x: 20, y: 8))
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 4, y: 8)); ctx?.addLine(to: CGPoint(x: 1.5, y: 13))
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 4, y: 8)); ctx?.addLine(to: CGPoint(x: 6.5, y: 13))
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 20, y: 8)); ctx?.addLine(to: CGPoint(x: 17.5, y: 13))
+        ctx?.strokePath()
+        ctx?.move(to: CGPoint(x: 20, y: 8)); ctx?.addLine(to: CGPoint(x: 22.5, y: 13))
+        ctx?.strokePath()
+    }
+}
+
+// MARK: - Rank preview badge
+
+/// The badge that shows the artwork for the rank a Level unlocks.
+///
+/// When the rank is LOCKED the artwork is dimmed and covered by a
+/// small padlock, so the student can see what they are working toward
+/// without it reading as earned.
+final class RoadRankPreviewBadgeView: UIView {
+
+    /// Called when the student taps the badge.
+    var onTap: (() -> Void)?
+
+    private let imageView = UIImageView()
+    private let lockView = UIImageView()
+    private let lockContainer = UIView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        buildUI()
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        buildUI()
+    }
+
+    private func buildUI() {
+        backgroundColor = UIColor(named: "Cell Color") ?? .secondarySystemBackground
+        layer.cornerRadius = 12
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1
+        layer.borderColor = UIColor.separator.cgColor
+        clipsToBounds = true
+
+        imageView.contentMode = .scaleAspectFit
+
+        lockContainer.backgroundColor = UIColor.black.withAlphaComponent(0.45)
+        lockContainer.layer.cornerRadius = 9
+        lockContainer.isHidden = true
+
+        // A padlock glyph, drawn so no extra asset file is needed.
+        let lock = UIGraphicsImageRenderer(size: CGSize(width: 18, height: 18)).image { ctx in
+            let p = UIBezierPath()
+            p.move(to: CGPoint(x: 5, y: 8))
+            p.addLine(to: CGPoint(x: 13, y: 8))
+            p.addLine(to: CGPoint(x: 13, y: 16))
+            p.addLine(to: CGPoint(x: 5, y: 16))
+            p.close()
+            UIColor.white.setFill()
+            p.fill()
+            let shackle = UIBezierPath()
+            shackle.move(to: CGPoint(x: 6.5, y: 8))
+            shackle.addArc(withCenter: CGPoint(x: 9, y: 8), radius: 3,
+                           startAngle: .pi, endAngle: 0, clockwise: true)
+            shackle.addLine(to: CGPoint(x: 12.5, y: 8))
+            UIColor.white.setStroke()
+            shackle.lineWidth = 1.8
+            shackle.stroke()
+            ctx.cgContext.setAllowsAntialiasing(true)
+        }
+        lockView.image = lock
+
+        addSubview(imageView)
+        addSubview(lockContainer)
+        lockContainer.addSubview(lockView)
+
+        imageView.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(3)
+        }
+
+        lockContainer.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.width.height.equalTo(18)
+        }
+
+        lockView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
+
+        addGestureRecognizer(UITapGestureRecognizer(target: self,
+                                                     action: #selector(handleTap)))
+        isUserInteractionEnabled = true
+    }
+
+    @objc private func handleTap() {
+        onTap?()
+    }
+
+    func configure(rank: RoadRank, style: AvatarStyle, unlocked: Bool) {
+        imageView.image = rank.image(style: style)
+        if unlocked {
+            imageView.alpha = 1.0
+            lockContainer.isHidden = true
+            layer.borderColor = (UIColor(named: "Primary Blue") ?? .systemBlue).cgColor
+        } else {
+            imageView.alpha = 0.34
+            lockContainer.isHidden = false
+            layer.borderColor = UIColor.separator.cgColor
+        }
     }
 }
 
@@ -458,10 +1040,25 @@ final class RoadStoneView: UIView {
     private let stoneButton = UIButton(type: .custom)
     private let numberLabel = UILabel()
     private let nameLabel = UILabel()
-    private let connector = UIView()
     private let avatarView = UIImageView()
 
     private var stone: RoadStone?
+
+    /// The horizontal offset of this stone along the road's curve.
+    /// The stone's horizontal offset from the CENTRE of its lane.
+    ///
+    /// Measuring from the centre (rather than from the leading edge)
+    /// is what keeps the wave inside the lane: a leading-edge offset
+    /// of -amplitude pushed half the stones off the left of the
+    /// screen.
+    private var laneOffset: CGFloat = 0 {
+        didSet {
+            guard laneOffset != oldValue else { return }
+            stoneButton.snp.updateConstraints { make in
+                make.centerX.equalToSuperview().offset(laneOffset)
+            }
+        }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -484,27 +1081,18 @@ final class RoadStoneView: UIView {
         avatarView.contentMode = .scaleAspectFit
         avatarView.isHidden = true
 
-        connector.backgroundColor = UIColor.systemGray4
-
-        addSubview(connector)
         addSubview(stoneButton)
         stoneButton.addSubview(numberLabel)
         addSubview(nameLabel)
         addSubview(avatarView)
 
-        // The connector is the vertical line linking this stone to the
-        // next. It is inset so it runs behind the stone circle.
-        connector.snp.makeConstraints { make in
-            make.centerX.equalTo(stoneButton)
-            make.top.equalTo(stoneButton.snp.bottom)
-            make.bottom.equalToSuperview()
-            make.width.equalTo(2)
-        }
-
         stoneButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview().offset(8)
+            make.centerX.equalToSuperview()
             make.top.equalToSuperview().offset(10)
             make.width.height.equalTo(40)
+            // The stone's own bottom margin sets the row height; the
+            // road itself is drawn by RoadPathView behind the stones.
+            make.bottom.equalToSuperview().offset(-16)
         }
 
         numberLabel.snp.makeConstraints { make in
@@ -512,18 +1100,47 @@ final class RoadStoneView: UIView {
         }
 
         nameLabel.snp.makeConstraints { make in
-            make.leading.equalTo(stoneButton.snp.trailing).offset(12)
+            make.leading.equalTo(stoneButton.snp.trailing).offset(58)
             make.centerY.equalTo(stoneButton)
             make.trailing.lessThanOrEqualToSuperview().offset(-8)
         }
 
+        // The avatar sits IMMEDIATELY to the right of the stone's
+        // circle -- next to the active stepping-stone -- rather than
+        // floating at the far edge of the row. The name label is
+        // pushed along so the two never overlap.
         avatarView.snp.makeConstraints { make in
-            make.trailing.equalToSuperview().offset(-8)
+            make.leading.equalTo(stoneButton.snp.trailing).offset(8)
             make.centerY.equalTo(stoneButton)
-            make.width.height.equalTo(44)
+            make.width.height.equalTo(40)
         }
 
         stoneButton.addTarget(self, action: #selector(handleTap), for: .touchUpInside)
+    }
+
+    /// The stone's centre in its superview's coordinates, for the
+    /// path view to draw through.
+    var centerInSuperview: CGPoint {
+        stoneButton.convert(stoneButton.bounds.center, to: superview)
+    }
+
+    /// The stone's centre in the given view's coordinates.
+    ///
+    /// The path view is a SIBLING of the stone stack, so the stone's
+    /// position has to be converted into the path view's own space
+    /// before the road can be drawn through it.
+    ///
+    /// The conversion must start from the button's OWN space
+    /// (`bounds.center`): `UIView.center` is already expressed in the
+    /// SUPERVIEW's space, so converting it from the button's space
+    /// applies the button's origin a second time.
+    func center(in view: UIView) -> CGPoint {
+        stoneButton.convert(stoneButton.bounds.center, to: view)
+    }
+
+    /// Swing this stone along the road's curve.
+    func setLaneOffset(_ offset: CGFloat) {
+        laneOffset = offset
     }
 
     func configure(stone: RoadStone, avatarImage: UIImage?) {
@@ -535,22 +1152,21 @@ final class RoadStoneView: UIView {
         if stone.isCompleted {
             stoneButton.backgroundColor = UIColor(named: "Primary Blue") ?? .systemBlue
             stoneButton.layer.cornerRadius = 20
-            connector.backgroundColor = UIColor(named: "Primary Blue") ?? .systemBlue
         } else if stone.isActive {
             stoneButton.backgroundColor = .systemBackground
             stoneButton.layer.borderWidth = 3
             stoneButton.layer.borderColor = (UIColor(named: "Primary Blue") ?? .systemBlue).cgColor
             stoneButton.layer.cornerRadius = 20
-            connector.backgroundColor = UIColor.systemGray4
             numberLabel.textColor = UIColor(named: "Primary Blue") ?? .systemBlue
 
+            // The student's CURRENT avatar, right beside the stone
+            // they are working on.
             avatarView.image = avatarImage
             avatarView.isHidden = false
         } else {
             stoneButton.backgroundColor = UIColor.systemGray5
             stoneButton.layer.borderWidth = 0
             stoneButton.layer.cornerRadius = 20
-            connector.backgroundColor = UIColor.systemGray4
             numberLabel.textColor = .secondaryLabel
             avatarView.isHidden = true
         }

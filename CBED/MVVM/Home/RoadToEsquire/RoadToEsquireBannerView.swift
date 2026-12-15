@@ -67,6 +67,9 @@ final class RoadToEsquireBannerView: UIView {
         addGestureRecognizer(tap)
         isUserInteractionEnabled = true
 
+        // V261215 — the artwork is a FULL-BODY portrait, so the tile
+        // must be taller than it is wide or the figure's feet are
+        // clipped. 36x36 is a square and cuts the boots off.
         avatarImageView.contentMode = .scaleAspectFit
         avatarImageView.layer.cornerRadius = 18
         avatarImageView.clipsToBounds = true
@@ -105,7 +108,11 @@ final class RoadToEsquireBannerView: UIView {
         avatarImageView.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(12)
             make.centerY.equalToSuperview()
-            make.width.height.equalTo(36)
+            // V261215 — portrait framing: the sprite is 120x160, so a
+            // square 36x36 tile clips the figure's feet. 30x40 fits
+            // the whole body without the banner growing.
+            make.width.equalTo(30)
+            make.height.equalTo(40)
         }
 
         chevron.snp.makeConstraints { make in

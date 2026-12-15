@@ -159,6 +159,9 @@ final class RoadToEsquireAvatarOptionView: UIView {
         layer.cornerCurve = .continuous
 
         imageView.image = RoadRank.firstYearStudent.image(style: style)
+        // V261215 — the sprite is a full-body portrait (120x160), so
+        // it must be fitted, not stretched, and the tile must be
+        // taller than it is wide or the figure's feet are clipped.
         imageView.contentMode = .scaleAspectFit
 
         nameLabel.text = style.displayName
@@ -176,9 +179,13 @@ final class RoadToEsquireAvatarOptionView: UIView {
         addSubview(ringView)
 
         imageView.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(18)
+            make.top.equalToSuperview().offset(14)
             make.centerX.equalToSuperview()
-            make.width.height.equalTo(92)
+            // V261215 — portrait framing: 80x104 matches the 120x160
+            // sprite's aspect, so the whole figure including the
+            // shoes is visible.
+            make.width.equalTo(80)
+            make.height.equalTo(104)
         }
 
         nameLabel.snp.makeConstraints { make in
