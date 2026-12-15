@@ -248,6 +248,15 @@ struct RoadProgress {
         return isZoneUnlocked(zone)
     }
 
+    /// Every rank the student has unlocked.
+    ///
+    /// This is the SET the character showcase reads, so a rank's
+    /// unlocked state comes from the student's PROGRESS and never
+    /// from whichever rank the showcase was opened on.
+    var unlockedRanks: Set<RoadRank> {
+        Set(RoadRank.allCases.filter { isRankUnlocked($0) })
+    }
+
     var progressFraction: CGFloat {
         guard Self.totalStones > 0 else { return 0 }
         return CGFloat(completedCount) / CGFloat(Self.totalStones)

@@ -33,8 +33,15 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     /// The rank the showcase opened on.
     private let initialRank: RoadRank
 
-    /// Whether that rank is unlocked for the student.
-    private let initiallyUnlocked: Bool
+    /// Every rank the student has unlocked.
+    ///
+    /// This is a SET, not a single boolean for the rank the showcase
+    /// opened on.  The old code derived "unlocked" from the rank the
+    /// student TAPPED (`rank <= tappedRank`), which meant that opening
+    /// a LOCKED Rank 6 badge made every lower rank read UNLOCKED even
+    /// for a student at 1/56 who had earned none of them.  The truth
+    /// comes from the student's progress, so it is passed in.
+    private let unlockedRanks: Set<RoadRank>
 
     /// The student's avatar style.
     private var style: AvatarStyle
@@ -86,9 +93,9 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
     // MARK: - Init
 
-    init(rank: RoadRank, isUnlocked: Bool, style: AvatarStyle) {
+    init(rank: RoadRank, unlockedRanks: Set<RoadRank>, style: AvatarStyle) {
         self.initialRank = rank
-        self.initiallyUnlocked = isUnlocked
+        self.unlockedRanks = unlockedRanks
         self.style = style
         self.currentRank = rank
         super.init(nibName: nil, bundle: nil)
@@ -417,11 +424,15 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
     /// Whether the student has earned this rank.
     ///
-    /// The rank the student is WORKING IN is unlocked, and so is every
-    /// rank they have already passed.
+    /// A rank is unlocked when its zone is FINISHED, and also while
+    /// the student is WORKING IN it — so at 1/56 Level 1 is unlocked
+    /// and Levels 2...7 are locked.
+    ///
+    /// This comes from the student's progress, NOT from the rank the
+    /// showcase was opened on: deriving it from the tapped rank made
+    /// every rank below a locked badge read as UNLOCKED.
     private func isUnlocked(_ rank: RoadRank) -> Bool {
-        if rank == initialRank { return initiallyUnlocked }
-        return rank.rawValue <= initialRank.rawValue
+        unlockedRanks.contains(rank)
     }
 
     // MARK: - Actions

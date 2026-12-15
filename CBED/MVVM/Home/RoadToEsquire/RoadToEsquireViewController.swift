@@ -238,7 +238,7 @@ final class RoadToEsquireViewController: UIViewController {
         for zone in progress.zones {
             let zoneHeader = RoadToEsquireZoneHeaderView()
             zoneHeader.onPreviewTapped = { [weak self] in
-                self?.presentShowcase(for: zone.rank, unlocked: progress.isZoneUnlocked(zone))
+                self?.presentShowcase(for: zone.rank, unlockedRanks: progress.unlockedRanks)
             }
             // A level's rank is unlocked once its zone is complete, and
             // also while the student is WORKING IN it — so Level 1 is
@@ -255,7 +255,7 @@ final class RoadToEsquireViewController: UIViewController {
                 stoneView.configure(stone: stone, style: style)
                 stoneView.onAvatarTapped = { [weak self] in
                     self?.presentShowcase(for: stone.rank,
-                                           unlocked: progress.isRankUnlocked(stone.rank))
+                                          unlockedRanks: progress.unlockedRanks)
                 }
                 stoneViews[stone.order] = stoneView
                 if stone.isActive {
@@ -397,9 +397,12 @@ final class RoadToEsquireViewController: UIViewController {
     ///
     /// The showcase is presented OVER the map, so the student never
     /// loses their place on the road.
-    private func presentShowcase(for rank: RoadRank, unlocked: Bool) {
+    private func presentShowcase(for rank: RoadRank, unlockedRanks: Set<RoadRank>) {
+        // Prefer the LIVE progress, so the unlocked set is never stale
+        // if the student's progress changed since the map was built.
+        let unlocked = latestProgress?.unlockedRanks ?? unlockedRanks
         let showcase = RoadCharacterShowcaseViewController(rank: rank,
-                                                            isUnlocked: unlocked,
+                                                            unlockedRanks: unlocked,
                                                             style: currentStyle)
         showcase.onStyleChanged = { [weak self] style in
             self?.currentStyle = style
