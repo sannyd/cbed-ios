@@ -164,11 +164,16 @@ final class RoadToEsquireBannerView: UIView {
         currentProgress = progress
         currentStyle = style
 
-        // The mini avatar shows the rank the student is WORKING TOWARD,
-        // so the banner reflects where they are going, not just where
-        // they have been.
-        avatarImageView.image = progress.targetRank.image(style: style)
-        rankLabel.text = progress.targetRank.title
+        // The mini avatar shows the rank of the ZONE the student is
+        // working in, which is the same rule the map screen uses for
+        // a stone's artwork.
+        //
+        // It used to show `targetRank` -- the rank the student is
+        // working TOWARD, one PAST the current zone -- so at 1/56 the
+        // banner said "Summer Associate" while the map showed the
+        // 1L Student badge on the active stone.
+        avatarImageView.image = progress.currentZoneRank.image(style: style)
+        rankLabel.text = progress.currentZoneRank.title
         countLabel.text = "\(progress.completedCount)/\(RoadProgress.totalStones)"
 
         updateProgressBar(fraction: progress.progressFraction)
@@ -182,7 +187,7 @@ final class RoadToEsquireBannerView: UIView {
     func setStyle(_ style: AvatarStyle) {
         guard style != currentStyle else { return }
         currentStyle = style
-        avatarImageView.image = currentProgress.targetRank.image(style: style)
+        avatarImageView.image = currentProgress.currentZoneRank.image(style: style)
     }
 
     /// Size the progress fill.

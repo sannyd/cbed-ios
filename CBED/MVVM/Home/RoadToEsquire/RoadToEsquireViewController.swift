@@ -738,6 +738,11 @@ final class RoadToEsquireZoneHeaderView: UIView {
         rankBadge.textAlignment = .center
         rankBadge.layer.cornerRadius = 10
         rankBadge.clipsToBounds = true
+        // "Powerhouse Attorney" is far longer than the rank names it
+        // replaced, so the badge sizes itself to its text instead of
+        // using a fixed width that would clip it.
+        rankBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+        rankBadge.setContentHuggingPriority(.required, for: .horizontal)
 
         previewBadge.onTap = { [weak self] in
             self?.onPreviewTapped?()
@@ -777,7 +782,7 @@ final class RoadToEsquireZoneHeaderView: UIView {
         rankBadge.snp.makeConstraints { make in
             make.trailing.equalTo(previewBadge.snp.leading).offset(-8)
             make.centerY.equalTo(titleLabel)
-            make.width.equalTo(104)
+            make.leading.greaterThanOrEqualTo(titleLabel.snp.trailing).offset(8)
             make.height.equalTo(22)
         }
 

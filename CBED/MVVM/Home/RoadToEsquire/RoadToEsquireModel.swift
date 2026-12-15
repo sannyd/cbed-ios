@@ -84,7 +84,7 @@ enum RoadRank: Int, CaseIterable {
         case .barCandidate:      return "Bar Candidate"
         case .barExaminee:       return "Bar Examinee"
         case .swornInAttorney:   return "Sworn-In Attorney"
-        case .esquire:           return "Esquire"
+        case .esquire:           return "Powerhouse Attorney"
         }
     }
 
@@ -125,7 +125,7 @@ enum RoadRank: Int, CaseIterable {
                     "Sworn-in robe",
                     "40 MBE sections complete"]
         case .esquire:
-            return ["Esquire scales",
+            return ["Powerhouse attorney sign",
                     "Bar admission certificate",
                     "All 56 MBE sections complete"]
         }
@@ -134,11 +134,23 @@ enum RoadRank: Int, CaseIterable {
     /// The asset name for this rank in the given style.
     ///
     /// e.g. `avatar_feminine_bar_examinee`
+    ///
+    /// The slug comes from the rank's CASE, never from `title`.  The
+    /// title is a user-facing string and it changes (Rank 7 was
+    /// "Esquire" and is now "Powerhouse Attorney"), but the asset
+    /// FILENAMES do not.  Deriving the slug from the title broke the
+    /// artwork the moment the title changed.
     func assetName(style: AvatarStyle) -> String {
-        let slug = title
-            .lowercased()
-            .replacingOccurrences(of: " ", with: "_")
-            .replacingOccurrences(of: "-", with: "_")
+        let slug: String
+        switch self {
+        case .firstYearStudent: slug = "1l_student"
+        case .summerAssociate:  slug = "summer_associate"
+        case .lawGraduate:       slug = "law_graduate"
+        case .barCandidate:      slug = "bar_candidate"
+        case .barExaminee:       slug = "bar_examinee"
+        case .swornInAttorney:   slug = "sworn_in_attorney"
+        case .esquire:           slug = "esquire"
+        }
         return "avatar_\(style.rawValue)_\(slug)"
     }
 
@@ -178,7 +190,7 @@ struct RoadStone {
     ///
     /// Stones 1...8 are Rank 1 (1L Student), 9...16 are Rank 2
     /// (Summer Associate), and so on up to 49...56 which are Rank 7
-    /// (Esquire). The artwork shown on a stone is therefore the rank
+    /// (Powerhouse Attorney). The artwork shown on a stone is the rank
     /// of the ZONE the stone is in, NOT the rank the student has
     /// earned overall.
     var rank: RoadRank {
@@ -206,6 +218,19 @@ struct RoadProgress {
     let earnedRank: RoadRank
     /// The rank the student is working toward.
     let targetRank: RoadRank
+
+    /// The rank of the ZONE the student is currently working in.
+    ///
+    /// V261215 — the banner used `targetRank`, which is the rank the
+    /// student is working TOWARD: one PAST the zone they are in.  At
+    /// 1/56 the student is in Level 1 (Rank 1, 1L Student) but the
+    /// banner said "Summer Associate" (Rank 2).  The map screen uses
+    /// the ZONE's rank, so the banner now does too, and the two
+    /// agree.
+    var currentZoneRank: RoadRank {
+        guard let active = activeStone else { return earnedRank }
+        return active.rank
+    }
 
     static let totalStones = 56
     static let stonesPerZone = 8

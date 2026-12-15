@@ -65,8 +65,20 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     private let pager = UIScrollView()
     private let prevButton = UIButton(type: .system)
     private let nextButton = UIButton(type: .system)
-    private let dotsRow = UIStackView()
+    /// The rank indicator: seven small pill SEGMENTS.
+    ///
+    /// V261215 — this replaced a `UIPageControl`.  The page control
+    /// stretched its dots across the full card width and read as a
+    /// progress bar for the whole feature, which collided with the
+    /// gear list's left margin and competed with the status pill.
+    /// The segments are compact and centred, and they sit directly
+    /// under the character sprite so they can never reach the gear.
+    private let rankIndicator = UIStackView()
+    private let rankIndicatorRow = UIView()
     private let gearStack = UIStackView()
+    /// A subtle inset container that makes the gear read as a LIST
+    /// rather than as more rank chrome.
+    private let gearContainer = UIView()
     private let styleButton = UIButton(type: .system)
     private let styleRow = UIStackView()
     private let closeButton = UIButton(type: .system)
@@ -74,8 +86,8 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     /// One sprite per rank, in rank order.
     private var pageImages: [UIImageView] = []
 
-    /// The seven page dots.
-    private var dotViews: [UIView] = []
+    /// The seven rank-indicator segments.
+    private var rankSegments: [UIView] = []
 
     /// The three style buttons.
     private var styleButtons: [AvatarStyle: UIButton] = [:]
@@ -165,25 +177,38 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         prevButton.addTarget(self, action: #selector(handlePrev), for: .touchUpInside)
         nextButton.addTarget(self, action: #selector(handleNext), for: .touchUpInside)
 
-        dotsRow.axis = .horizontal
-        dotsRow.spacing = 6
-        dotsRow.alignment = .center
-        dotsRow.distribution = .equalSpacing
+        // ── The rank indicator ─────────────────────────────────
+        // Seven short pill segments: the current rank is gold, the
+        // rest are slate.  They are FIXED width so the row's total
+        // width never depends on the card's width, which is what
+        // made the old page control stretch.
+        rankIndicator.axis = .horizontal
+        rankIndicator.spacing = 4
+        rankIndicator.alignment = .center
+        rankIndicator.distribution = .fillEqually
         for _ in RoadRank.allCases {
-            let dot = UIView()
-            dot.layer.cornerRadius = 3
-            dot.backgroundColor = UIColor.white.withAlphaComponent(0.22)
-            dot.snp.makeConstraints { make in
-                make.width.height.equalTo(6)
+            let segment = UIView()
+            segment.layer.cornerRadius = 2
+            segment.backgroundColor = UIColor.white.withAlphaComponent(0.22)
+            segment.snp.makeConstraints { make in
+                make.width.equalTo(16)
+                make.height.equalTo(4)
             }
-            dotsRow.addArrangedSubview(dot)
-            dotViews.append(dot)
+            rankIndicator.addArrangedSubview(segment)
+            rankSegments.append(segment)
         }
 
         // ── The gear this rank unlocks ─────────────────────────
         gearStack.axis = .vertical
         gearStack.spacing = 2
         gearStack.alignment = .fill
+
+        // A subtle inset panel so the gear reads as a LIST of unlocks
+        // and not as more rank chrome.
+        gearContainer.backgroundColor = UIColor.white.withAlphaComponent(0.055)
+        gearContainer.layer.cornerRadius = 12
+        gearContainer.layer.cornerCurve = .continuous
+        gearContainer.clipsToBounds = true
 
         // ── Buttons ────────────────────────────────────────────
         styleButton.setTitle("Switch Avatar Style", for: .normal)
@@ -227,8 +252,8 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         contentStack.addArrangedSubview(rankLabel)
         contentStack.addArrangedSubview(statusRow)
         contentStack.addArrangedSubview(pager)
-        contentStack.addArrangedSubview(dotsRow)
-        contentStack.addArrangedSubview(gearStack)
+        contentStack.addArrangedSubview(rankIndicatorRow)
+        contentStack.addArrangedSubview(gearContainer)
         contentStack.addArrangedSubview(styleButton)
         contentStack.addArrangedSubview(styleRow)
         contentStack.addArrangedSubview(closeButton)
@@ -280,8 +305,21 @@ final class RoadCharacterShowcaseViewController: UIViewController {
             make.height.equalTo(320)
         }
 
-        dotsRow.snp.makeConstraints { make in
-            make.height.equalTo(8)
+        // The indicator row is a wrapper so the segments can be
+        // CENTRED: the content stack is FILL-aligned, so an arranged
+        // subview would otherwise span the full card width.
+        rankIndicatorRow.addSubview(rankIndicator)
+        rankIndicator.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.height.equalTo(4)
+        }
+        rankIndicatorRow.snp.makeConstraints { make in
+            make.height.equalTo(4)
+        }
+
+        gearContainer.addSubview(gearStack)
+        gearStack.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12))
         }
 
         styleButton.snp.makeConstraints { make in
@@ -359,13 +397,16 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
         buildGearRows(for: currentRank)
 
-        for (index, dot) in dotViews.enumerated() {
+        // The current rank's segment is gold and slightly taller;
+        // the rest are slate.  The segments keep their FIXED width so
+        // the row never changes size as the student pages through.
+        for (index, segment) in rankSegments.enumerated() {
             let isCurrent = RoadRank.allCases[index] == currentRank
-            dot.backgroundColor = isCurrent
+            segment.backgroundColor = isCurrent
                 ? Self.gold
                 : UIColor.white.withAlphaComponent(0.22)
-            dot.snp.updateConstraints { make in
-                make.width.height.equalTo(isCurrent ? 9 : 6)
+            segment.snp.updateConstraints { make in
+                make.height.equalTo(isCurrent ? 6 : 4)
             }
         }
 
@@ -392,10 +433,13 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
         for item in rank.gear {
             let row = UIView()
-            let diamond = UIView()
-            diamond.backgroundColor = Self.gold
-            diamond.layer.cornerRadius = 3
-            diamond.transform = CGAffineTransform(rotationAngle: .pi / 4)
+
+            // A four-pointed glyph, DRAWN rather than shipped as an
+            // asset: it stays crisp at any size and needs no extra
+            // file in the bundle.  It is visually distinct from the
+            // rank indicator's plain bars, so the two never read as
+            // the same kind of marker.
+            let glyph = RoadGearGlyphView()
 
             let label = UILabel()
             label.text = item
@@ -403,16 +447,16 @@ final class RoadCharacterShowcaseViewController: UIViewController {
             label.textColor = UIColor.white.withAlphaComponent(0.88)
             label.numberOfLines = 0
 
-            row.addSubview(diamond)
+            row.addSubview(glyph)
             row.addSubview(label)
 
-            diamond.snp.makeConstraints { make in
-                make.leading.equalToSuperview().offset(2)
+            glyph.snp.makeConstraints { make in
+                make.leading.equalToSuperview()
                 make.centerY.equalTo(label.snp.centerY)
-                make.width.height.equalTo(6)
+                make.width.height.equalTo(13)
             }
             label.snp.makeConstraints { make in
-                make.leading.equalTo(diamond.snp.trailing).offset(10)
+                make.leading.equalTo(glyph.snp.trailing).offset(10)
                 make.trailing.equalToSuperview()
                 make.top.equalToSuperview().offset(4)
                 make.bottom.equalToSuperview().offset(-4)
@@ -474,6 +518,53 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
     @objc private func handleClose() {
         dismiss(animated: true)
+    }
+}
+
+// MARK: - Gear glyph
+
+/// A small four-pointed star, DRAWN with Core Graphics.
+///
+/// The gear list used a small rotated gold square.  A four-pointed
+/// star reads as an "unlock" marker instead of a rank indicator, and
+/// drawing it keeps the bundle free of another asset file.
+final class RoadGearGlyphView: UIView {
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        contentMode = .redraw
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        backgroundColor = .clear
+        isOpaque = false
+        contentMode = .redraw
+    }
+
+    override func draw(_ rect: CGRect) {
+        let inset = rect.insetBy(dx: 1, dy: 1)
+        let cx = inset.midX
+        let cy = inset.midY
+        let r = min(inset.width, inset.height) / 2
+
+        // A four-pointed star: four quadratic curves, each pulled
+        // toward the centre so the points are sharp.
+        let path = UIBezierPath()
+        let points = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
+        path.move(to: CGPoint(x: points[0].0, y: points[0].1))
+        for index in 0..<points.count {
+            let current = CGPoint(x: points[index].0, y: points[index].1)
+            let next = CGPoint(x: points[(index + 1) % points.count].0,
+                               y: points[(index + 1) % points.count].1)
+            path.addQuadCurve(to: next, controlPoint: CGPoint(x: cx, y: cy))
+        }
+        path.close()
+
+        UIColor(red: 0.85, green: 0.68, blue: 0.28, alpha: 1).setFill()
+        path.fill()
     }
 }
 
