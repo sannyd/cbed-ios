@@ -72,7 +72,10 @@ final class RoadToEsquireNavigator: RoadToEsquireNavigatorType {
             return
         }
 
-        let level = LevelM(id: RoadZone.mbeLevelID, name: "MBE Level Drills")
+        // The exam is launched from the level the stone came from, so
+        // a Baby Bar or NextGen stone opens the right bank.
+        let track = RoadTrack.current
+        let level = LevelM(id: track.levelID, name: track.levelName)
         let examVC: ExamViewController = StoryboardManager.getVCFromHomeSB()
         examVC.viewModel = .init(useCase: ExamUseCase(),
                                  navigator: ExamNavigator(navigationController: navigationController),

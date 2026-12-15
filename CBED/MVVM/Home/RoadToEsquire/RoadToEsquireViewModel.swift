@@ -8,11 +8,19 @@
 //
 //  Everything comes from the app's EXISTING endpoints:
 //
-//    GET /sections/?level=5      -> the 56 MBE Level Drills sections,
-//                                   each with `is_available`
+//    GET /sections/?level=<id>   -> the track's sections, each with
+//                                   `is_available`
 //    GET /sections/<id>/          -> that section's `last_result`
 //                                   (only fetched for the final
-//                                   section, to detect "all 56 done")
+//                                   section, to detect "all done")
+//
+//  WHICH LEVEL
+//
+//  The track decides the level id:
+//    * Standard Bar  -> level 5,  MBE Level Drills (56 sections)
+//    * Baby Bar      -> level 5,  filtered to Contracts / Crim Law /
+//                                 Torts (21 sections)
+//    * NextGen UBE   -> level 29, NG 1-Choice MCQ (7 sections)
 //
 //  No backend change is required.
 //
@@ -48,8 +56,12 @@ struct RoadToEsquireViewModel: ViewModel {
     private let errorTracker = ErrorTracker()
     private let activityIndicator = ActivityIndicator()
 
-    /// The level id of the MBE Level Drills bank — the 56-section road.
-    private let mbeLevelID = RoadZone.mbeLevelID
+    /// Which bar the student is sitting.
+    ///
+    /// It is read at fetch time rather than captured once, so a
+    /// student who switches exam location or membership sees the
+    /// right road on the next load.
+    private var track: RoadTrack { RoadTrack.current }
 
     func transform(_ input: Input, disposeBag: DisposeBag) -> Output {
         let reload = Observable.merge(input.firstLoadTrigger,
@@ -91,7 +103,9 @@ struct RoadToEsquireViewModel: ViewModel {
             .distinctUntilChanged()
             .asDriver(onErrorJustReturn: false)
 
-        return Output(progress: reload.asDriver(onErrorJustReturn: RoadProgression.makeRoad(sections: [], completedSectionIDs: [])),
+        return Output(progress: reload.asDriver(onErrorJustReturn: RoadProgression.makeRoad(sections: [],
+                                                                                            completedSectionIDs: [],
+                                                                                            track: RoadTrack.current)),
                       avatarStyle: avatarStyle,
                       needsAvatarPicker: needsAvatarPicker,
                       error: errorTracker.asDriver())
@@ -101,7 +115,7 @@ struct RoadToEsquireViewModel: ViewModel {
 
     /// Fetch the road.
     private func fetchRoad() -> Observable<RoadProgress> {
-        return RoadProgressLoader(useCase: useCase, levelID: mbeLevelID)
+        return RoadProgressLoader(useCase: useCase, track: track)
             .load()
             .asObservable()
             .trackError(errorTracker)
@@ -119,7 +133,9 @@ struct RoadToEsquireViewModel: ViewModel {
         return useCase
             .getSectionByID(id: stone.sectionID)
             .map { detail in
-                RoadProgression.recordCompletion(of: stone, grade: RoadProgression.grade(from: detail.lastResult))
+                RoadProgression.recordCompletion(of: stone,
+                                                 grade: RoadProgression.grade(from: detail.lastResult),
+                                                 stonesPerZone: track.stonesPerLevel)
                 return stone
             }
     }
@@ -139,12 +155,18 @@ extension RoadProgression {
 
     /// Record that the student has just passed a section.
     ///
-    /// The celebration fires when the newly completed stone is the 8th
-    /// of its zone — i.e. the student has finished a whole level and
-    /// earned the next rank.
-    static func recordCompletion(of stone: RoadStone, grade: Double?) {
+    /// The celebration fires when the newly completed stone is the
+    /// LAST of its zone — i.e. the student has finished a whole level
+    /// and earned the next rank.  How many stones a level holds
+    /// depends on the track (8 / 3 / 1).
+    static func recordCompletion(of stone: RoadStone,
+                                 grade: Double?,
+                                 stonesPerZone: Int = RoadProgress.stonesPerZone) {
         guard let grade, grade >= passingThreshold else { return }
-        guard stone.order % RoadProgress.stonesPerZone == 0 else { return }
+        // The last stone of a LEVEL is the one that earns the next
+        // rank.  How many stones a level holds depends on the track:
+        // 8 for the standard track, 3 for the Baby Bar, 1 for NextGen.
+        guard stonesPerZone > 0, stone.order % stonesPerZone == 0 else { return }
         Storage.pendingRoadZoneCelebration = stone.zoneIndex
     }
 }

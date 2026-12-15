@@ -109,7 +109,10 @@ final class LevelViewController: UIViewController {
     /// The banner uses the SAME loader as the map screen, so the two
     /// can never disagree about how far the student has got.
     private func refreshRoadBanner() {
-        RoadProgressLoader(useCase: SectionsUseCase())
+        // The loader reads the track the student is on, so the banner
+        // shows the right total: X/56 (standard), X/21 (Baby Bar) or
+        // X/7 (NextGen UBE).
+        RoadProgressLoader(useCase: SectionsUseCase(), track: RoadTrack.current)
             .load()
             .subscribe(onSuccess: { [weak self] progress in
                 self?.roadBanner.configure(progress: progress,

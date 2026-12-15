@@ -8,7 +8,8 @@
 //  It carries three things:
 //    * the student's mini silhouette avatar (36pt),
 //    * the rank they have earned,
-//    * a progress bar reading "X/56".
+//    * a progress bar reading "X/total" — 56 on the standard track,
+//      21 on the Baby Bar, 7 on the NextGen UBE.
 //
 //  Tapping it opens the full map.
 //
@@ -172,9 +173,9 @@ final class RoadToEsquireBannerView: UIView {
         // working TOWARD, one PAST the current zone -- so at 1/56 the
         // banner said "Summer Associate" while the map showed the
         // 1L Student badge on the active stone.
-        avatarImageView.image = progress.currentZoneRank.image(style: style)
-        rankLabel.text = progress.currentZoneRank.title
-        countLabel.text = "\(progress.completedCount)/\(RoadProgress.totalStones)"
+        avatarImageView.image = progress.currentZoneMilestone.rank.image(style: style)
+        rankLabel.text = progress.currentZoneMilestone.title
+        countLabel.text = "\(progress.completedCount)/\(progress.totalStones)"
 
         updateProgressBar(fraction: progress.progressFraction)
     }
@@ -187,7 +188,7 @@ final class RoadToEsquireBannerView: UIView {
     func setStyle(_ style: AvatarStyle) {
         guard style != currentStyle else { return }
         currentStyle = style
-        avatarImageView.image = currentProgress.currentZoneRank.image(style: style)
+        avatarImageView.image = currentProgress.currentZoneMilestone.rank.image(style: style)
     }
 
     /// Size the progress fill.

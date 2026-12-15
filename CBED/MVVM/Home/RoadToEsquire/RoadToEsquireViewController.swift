@@ -238,7 +238,9 @@ final class RoadToEsquireViewController: UIViewController {
         for zone in progress.zones {
             let zoneHeader = RoadToEsquireZoneHeaderView()
             zoneHeader.onPreviewTapped = { [weak self] in
-                self?.presentShowcase(for: zone.rank, unlockedRanks: progress.unlockedRanks)
+                self?.presentShowcase(for: zone.milestone,
+                                      unlockedRanks: progress.unlockedRanks,
+                                      track: progress.track)
             }
             // A level's rank is unlocked once its zone is complete, and
             // also while the student is WORKING IN it — so Level 1 is
@@ -246,6 +248,7 @@ final class RoadToEsquireViewController: UIViewController {
             let isUnlocked = progress.isZoneUnlocked(zone)
             zoneHeader.configure(zone: zone,
                                  completedCount: zone.stones.filter { $0.isCompleted }.count,
+                                 stonesPerZone: progress.stonesPerZone,
                                  style: style,
                                  isUnlocked: isUnlocked)
             stack.addArrangedSubview(zoneHeader)
@@ -254,8 +257,9 @@ final class RoadToEsquireViewController: UIViewController {
                 let stoneView = RoadStoneView()
                 stoneView.configure(stone: stone, style: style)
                 stoneView.onAvatarTapped = { [weak self] in
-                    self?.presentShowcase(for: stone.rank,
-                                          unlockedRanks: progress.unlockedRanks)
+                    self?.presentShowcase(for: stone.milestone ?? zone.milestone,
+                                          unlockedRanks: progress.unlockedRanks,
+                                          track: progress.track)
                 }
                 stoneViews[stone.order] = stoneView
                 if stone.isActive {
@@ -320,9 +324,17 @@ final class RoadToEsquireViewController: UIViewController {
         print("[RoadToEsquire] wave amplitude: \(amplitude) pt (column \(RoadStoneView.roadColumnWidth))")
         for stone in progress.stones {
             guard let stoneView = stoneViews[stone.order] else { continue }
-            // One FULL sine wave per zone, so each group of 8 stones
+            // One FULL sine wave per group, so each group of stones
             // traces a complete S. Stone 1 starts dead centre.
-            let phase = CGFloat(stone.order - 1) * (2 * .pi / CGFloat(RoadProgress.stonesPerZone))
+            //
+            // A group is one LEVEL's worth of stones, but never fewer
+            // than 3: on the NextGen track each level is a SINGLE
+            // stone, so a group of one would put every stone at the
+            // same phase and the road would run dead straight. With a
+            // minimum of 3 the road still winds.
+            let waveGroup = max(3, progress.stonesPerZone)
+            let withinGroup = CGFloat((stone.order - 1) % waveGroup)
+            let phase = withinGroup * (2 * .pi / CGFloat(waveGroup))
             stoneView.setLaneOffset(sin(phase) * amplitude)
         }
 
@@ -377,6 +389,7 @@ final class RoadToEsquireViewController: UIViewController {
             index += 1
             header.configure(zone: zone,
                              completedCount: zone.stones.filter { $0.isCompleted }.count,
+                             stonesPerZone: progress.stonesPerZone,
                              style: style,
                              isUnlocked: progress.isZoneUnlocked(zone))
         }
@@ -397,13 +410,22 @@ final class RoadToEsquireViewController: UIViewController {
     ///
     /// The showcase is presented OVER the map, so the student never
     /// loses their place on the road.
-    private func presentShowcase(for rank: RoadRank, unlockedRanks: Set<RoadRank>) {
+    private func presentShowcase(for milestone: RoadMilestone,
+                              unlockedRanks: Set<RoadRank>,
+                              track: RoadTrack) {
         // Prefer the LIVE progress, so the unlocked set is never stale
         // if the student's progress changed since the map was built.
-        let unlocked = latestProgress?.unlockedRanks ?? unlockedRanks
-        let showcase = RoadCharacterShowcaseViewController(rank: rank,
+        let live = latestProgress
+        let unlocked = live?.unlockedRanks ?? unlockedRanks
+        // The LIVE track wins too, so the gear bullets always name the
+        // milestones of the road the student is actually on.
+        let activeTrack = live?.track ?? track
+        let showcase = RoadCharacterShowcaseViewController(rank: milestone.rank,
                                                             unlockedRanks: unlocked,
-                                                            style: currentStyle)
+                                                            style: currentStyle,
+                                                            track: activeTrack,
+                                                            milestone: milestone,
+                                                            unlockedMilestones: live?.unlockedMilestones)
         showcase.onStyleChanged = { [weak self] style in
             self?.currentStyle = style
             self?.refreshAvatars(style: style)
@@ -447,7 +469,11 @@ final class RoadToEsquireViewController: UIViewController {
                                .systemYellow, .systemPurple],
                       intensity: 1.0)
 
-        let title = RoadRank(rawValue: zoneIndex)?.title ?? "New Rank"
+        // The MILESTONE's title, not the rank's: on the Baby Bar the
+        // student earns "1L Scholar", "FYLSX Candidate" and
+        // "Rising 2L", which are not rank titles.
+        let track = latestProgress?.track ?? RoadTrack.current
+        let title = track.milestone(forLevel: zoneIndex + 1).title
         presentRankUnlocked(title: title)
     }
 
@@ -692,8 +718,10 @@ final class RoadToEsquireHeaderView: UIView {
     }
 
     func configure(progress: RoadProgress, style: AvatarStyle) {
-        rankLabel.text = progress.earnedRank.title
-        countLabel.text = "\(progress.completedCount)/\(RoadProgress.totalStones)"
+        // The earned MILESTONE's title.  On the Baby Bar that is
+        // "Rising 2L" at 21/21, not "Powerhouse Attorney".
+        rankLabel.text = progress.earnedMilestone.title
+        countLabel.text = "\(progress.completedCount)/\(progress.totalStones)"
         progressWidthConstraint?.update(offset: 0)
         layoutIfNeeded()
         progressWidthConstraint?.update(offset: progressTrack.bounds.width * progress.progressFraction)
@@ -793,16 +821,24 @@ final class RoadToEsquireZoneHeaderView: UIView {
         }
     }
 
-    func configure(zone: RoadZone, completedCount: Int, style: AvatarStyle, isUnlocked: Bool) {
+    func configure(zone: RoadZone,
+                    completedCount: Int,
+                    stonesPerZone: Int,
+                    style: AvatarStyle,
+                    isUnlocked: Bool) {
         titleLabel.text = "Level \(zone.level)"
-        subtitleLabel.text = "\(completedCount) of \(RoadProgress.stonesPerZone) complete"
-        rankBadge.text = "  \(zone.rank.title)  "
+        subtitleLabel.text = "\(completedCount) of \(stonesPerZone) complete"
+        // The milestone's title, not the rank's: on the Baby Bar the
+        // levels carry four distinct titles ("1L Student", "1L
+        // Scholar", "FYLSX Candidate", "Rising 2L") that do not map
+        // one-to-one onto the ranks.
+        rankBadge.text = "  \(zone.milestone.title)  "
         rankBadge.backgroundColor = isUnlocked
             ? (UIColor(named: "Primary Blue") ?? .systemBlue)
             : .systemGray4
         rankBadge.textColor = isUnlocked ? .white : .secondaryLabel
         landmarkIcon.configure(level: zone.level, unlocked: isUnlocked)
-        previewBadge.configure(rank: zone.rank, style: style, unlocked: isUnlocked)
+        previewBadge.configure(rank: zone.milestone.rank, style: style, unlocked: isUnlocked)
     }
 }
 
@@ -1287,7 +1323,7 @@ final class RoadStoneView: UIView {
 
             // The student's CURRENT character, standing in the outer
             // column beside the stone they are working on.
-            avatarView.image = stone.rank.image(style: style)
+            avatarView.image = (stone.milestone?.rank ?? stone.rank).image(style: style)
             avatarView.isHidden = false
         } else {
             stoneButton.backgroundColor = UIColor.systemGray5
@@ -1302,7 +1338,7 @@ final class RoadStoneView: UIView {
     /// style.
     func setAvatarImage(style: AvatarStyle) {
         guard let stone, !avatarView.isHidden else { return }
-        avatarView.image = stone.rank.image(style: style)
+        avatarView.image = (stone.milestone?.rank ?? stone.rank).image(style: style)
     }
 
     /// The sprite's centre in the given view's coordinates.

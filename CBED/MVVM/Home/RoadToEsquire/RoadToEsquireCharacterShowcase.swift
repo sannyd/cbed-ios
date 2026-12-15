@@ -33,21 +33,43 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     /// The rank the showcase opened on.
     private let initialRank: RoadRank
 
-    /// Every rank the student has unlocked.
+    /// Every MILESTONE the student has unlocked.
     ///
-    /// This is a SET, not a single boolean for the rank the showcase
-    /// opened on.  The old code derived "unlocked" from the rank the
-    /// student TAPPED (`rank <= tappedRank`), which meant that opening
-    /// a LOCKED Rank 6 badge made every lower rank read UNLOCKED even
-    /// for a student at 1/56 who had earned none of them.  The truth
-    /// comes from the student's progress, so it is passed in.
-    private let unlockedRanks: Set<RoadRank>
+    /// This is a LIST, not a single boolean for the milestone the
+    /// showcase opened on.  The old code derived "unlocked" from the
+    /// rank the student TAPPED (`rank <= tappedRank`), which meant
+    /// that opening a LOCKED Rank 6 badge made every lower rank read
+    /// UNLOCKED even for a student at 1/56 who had earned none of
+    /// them.  The truth comes from the student's progress, so it is
+    /// passed in.
+    ///
+    /// It is the MILESTONES and not the ranks that matter, because on
+    /// the Baby Bar several milestones share the same rank.
+    private let unlockedMilestones: [RoadMilestone]
 
     /// The student's avatar style.
     private var style: AvatarStyle
 
     /// The rank currently on screen.
+    ///
+    /// The ARTWORK rank of the current milestone.  The milestone's
+    /// own TITLE is what the header shows -- on the Baby Bar the two
+    /// differ, because several milestones share the Rank 1 or Rank 2
+    /// sprite.
     private var currentRank: RoadRank
+
+    /// The milestone currently on screen.
+    private var currentMilestone: RoadMilestone
+
+    /// Every milestone on the student's track, in order.
+    private var milestones: [RoadMilestone] { track.milestones }
+
+    /// Which bar the student is sitting.
+    ///
+    /// The gear bullets name the track's own milestone counts — 16 MBE
+    /// sections for the standard track, 6 for the Baby Bar, 2 levels
+    /// for the NextGen UBE — so the showcase has to know the track.
+    private let track: RoadTrack
 
     // MARK: - Subviews
 
@@ -105,11 +127,26 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
     // MARK: - Init
 
-    init(rank: RoadRank, unlockedRanks: Set<RoadRank>, style: AvatarStyle) {
+    init(rank: RoadRank,
+         unlockedRanks: Set<RoadRank>,
+         style: AvatarStyle,
+         track: RoadTrack = .standardBar,
+         milestone: RoadMilestone? = nil,
+         unlockedMilestones: [RoadMilestone]? = nil) {
         self.initialRank = rank
-        self.unlockedRanks = unlockedRanks
+        self.unlockedMilestones = unlockedMilestones
+            ?? track.milestones.filter { unlockedRanks.contains($0.rank) }
         self.style = style
-        self.currentRank = rank
+        self.track = track
+        // The milestone the showcase opens on: the one whose ARTWORK
+        // is `rank` and which is on the student's track.  On the
+        // Baby Bar several milestones share a rank, so the caller
+        // passes the exact one it meant.
+        let resolved = milestone
+            ?? track.milestones.first { $0.rank == rank }
+            ?? track.milestones[0]
+        self.currentMilestone = resolved
+        self.currentRank = resolved.rank
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
         modalTransitionStyle = .crossDissolve
@@ -164,10 +201,12 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         pager.showsHorizontalScrollIndicator = false
         pager.delegate = self
 
-        for rank in RoadRank.allCases {
+        // One page per MILESTONE.  The Standard Bar and the NextGen
+        // UBE have 7 (one per rank); the Baby Bar has 4.
+        for milestone in milestones {
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
-            imageView.image = rank.image(style: style)
+            imageView.image = milestone.rank.image(style: style)
             pager.addSubview(imageView)
             pageImages.append(imageView)
         }
@@ -186,7 +225,7 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         rankIndicator.spacing = 4
         rankIndicator.alignment = .center
         rankIndicator.distribution = .fillEqually
-        for _ in RoadRank.allCases {
+        for _ in milestones {
             let segment = UIView()
             segment.layer.cornerRadius = 2
             segment.backgroundColor = UIColor.white.withAlphaComponent(0.22)
@@ -374,10 +413,10 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         pager.contentSize = CGSize(width: pageWidth * CGFloat(pageImages.count),
                                     height: pager.bounds.height)
 
-        // Open on the rank the student tapped.
+        // Open on the milestone the student tapped.
         if !hasPositionedPager {
             hasPositionedPager = true
-            let index = RoadRank.allCases.firstIndex(of: currentRank) ?? 0
+            let index = milestones.firstIndex(of: currentMilestone) ?? 0
             pager.setContentOffset(CGPoint(x: pageWidth * CGFloat(index), y: 0), animated: false)
         }
     }
@@ -386,22 +425,23 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
     /// Re-render everything that depends on the current rank.
     private func renderCurrentRank() {
-        rankLabel.text = "\(currentRank.ordinal) · \(currentRank.title)"
+        rankLabel.text = "\(currentMilestone.ordinal) · \(currentMilestone.title)"
 
-        let unlocked = isUnlocked(currentRank)
+        let unlocked = isUnlocked(currentMilestone)
         statusPill.text = unlocked ? "  UNLOCKED  " : "  LOCKED  "
         statusPill.backgroundColor = unlocked
             ? Self.gold
             : UIColor.white.withAlphaComponent(0.22)
         statusPill.textColor = unlocked ? Self.navy : UIColor.white.withAlphaComponent(0.75)
 
-        buildGearRows(for: currentRank)
+        buildGearRows(for: currentMilestone)
 
-        // The current rank's segment is gold and slightly taller;
-        // the rest are slate.  The segments keep their FIXED width so
-        // the row never changes size as the student pages through.
+        // The current milestone's segment is gold and slightly
+        // taller; the rest are slate.  The segments keep their FIXED
+        // width so the row never changes size as the student pages
+        // through.
         for (index, segment) in rankSegments.enumerated() {
-            let isCurrent = RoadRank.allCases[index] == currentRank
+            let isCurrent = milestones[index] == currentMilestone
             segment.backgroundColor = isCurrent
                 ? Self.gold
                 : UIColor.white.withAlphaComponent(0.22)
@@ -410,8 +450,8 @@ final class RoadCharacterShowcaseViewController: UIViewController {
             }
         }
 
-        prevButton.isEnabled = RoadRank.allCases.firstIndex(of: currentRank) != 0
-        nextButton.isEnabled = RoadRank.allCases.firstIndex(of: currentRank) != RoadRank.allCases.count - 1
+        prevButton.isEnabled = milestones.firstIndex(of: currentMilestone) != 0
+        nextButton.isEnabled = milestones.firstIndex(of: currentMilestone) != milestones.count - 1
         prevButton.alpha = prevButton.isEnabled ? 1.0 : 0.28
         nextButton.alpha = nextButton.isEnabled ? 1.0 : 0.28
 
@@ -424,14 +464,14 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         }
     }
 
-    /// The gear this rank unlocks, one row each.
-    private func buildGearRows(for rank: RoadRank) {
+    /// The gear this milestone unlocks, one row each.
+    private func buildGearRows(for milestone: RoadMilestone) {
         gearStack.arrangedSubviews.forEach {
             gearStack.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
 
-        for item in rank.gear {
+        for item in milestone.gear {
             let row = UIView()
 
             // A four-pointed glyph, DRAWN rather than shipped as an
@@ -475,8 +515,10 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     /// This comes from the student's progress, NOT from the rank the
     /// showcase was opened on: deriving it from the tapped rank made
     /// every rank below a locked badge read as UNLOCKED.
-    private func isUnlocked(_ rank: RoadRank) -> Bool {
-        unlockedRanks.contains(rank)
+    private func isUnlocked(_ milestone: RoadMilestone) -> Bool {
+        // The milestone's unlocked state comes from the student's
+        // PROGRESS.  The caller passes the live set.
+        unlockedMilestones.contains(milestone)
     }
 
     // MARK: - Actions
@@ -490,11 +532,12 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     }
 
     private func move(by delta: Int) {
-        let all = RoadRank.allCases
-        guard let index = all.firstIndex(of: currentRank) else { return }
+        let all = milestones
+        guard let index = all.firstIndex(of: currentMilestone) else { return }
         let next = index + delta
         guard next >= 0, next < all.count else { return }
-        currentRank = all[next]
+        currentMilestone = all[next]
+        currentRank = all[next].rank
         pager.setContentOffset(CGPoint(x: pager.bounds.width * CGFloat(next), y: 0),
                                animated: true)
         renderCurrentRank()
@@ -511,7 +554,7 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         onStyleChanged?(avatarStyle)
         // Every page shows the same character in the new style.
         for (index, imageView) in pageImages.enumerated() {
-            imageView.image = RoadRank.allCases[index].image(style: avatarStyle)
+            imageView.image = milestones[index].rank.image(style: avatarStyle)
         }
         renderCurrentRank()
     }
@@ -578,10 +621,11 @@ extension RoadCharacterShowcaseViewController: UIScrollViewDelegate {
         // horizontal one actually moved.
         guard scrollView === pager, pager.bounds.width > 0 else { return }
         let index = Int((pager.contentOffset.x / pager.bounds.width).rounded())
-        let all = RoadRank.allCases
+        let all = milestones
         guard index >= 0, index < all.count else { return }
-        guard all[index] != currentRank else { return }
-        currentRank = all[index]
+        guard all[index] != currentMilestone else { return }
+        currentMilestone = all[index]
+        currentRank = all[index].rank
         renderCurrentRank()
     }
 }
