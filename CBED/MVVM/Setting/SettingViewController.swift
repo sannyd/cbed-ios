@@ -532,7 +532,18 @@ final class SettingViewController: UIViewController {
                 let email = IsEnableLogin ? profileInfo.email : "N/A"
                 self?.labelEmail.text = "Email: \(email)"
                 self?.labelEmail.isHidden = !IsEnableLogin
-                let membership = IsEnableLogin ? profileInfo.memberPlan.stringValue : (CurrentMembershipType?.name ?? "")
+                // V261215 -- the EFFECTIVE plan, so a student whose
+                // exam has been sat reads "No Membership".
+                let membership: String
+                if IsEnableLogin {
+                    let plan = MembershipExpiryService.effectivePlan(
+                        plan: profileInfo.memberPlan,
+                        isTutor: profileInfo.isTutor || profileInfo.isEmailZoom
+                    )
+                    membership = plan.stringValue
+                } else {
+                    membership = CurrentMembershipType?.name ?? ""
+                }
                 self?.labelMembership.text = "Membership: \(membership)"
                 self?.profileImageView.loadImage(with: profileInfo.avatar, placeholder: #imageLiteral(resourceName: "img_user_placeholder"))
                 essayStart.onNext(profileInfo.essayCount)

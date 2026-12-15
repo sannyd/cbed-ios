@@ -54,7 +54,10 @@ final class RoadToEsquireViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        title = "Road to Esquire"
+        // The Baby Bar's road is a "Road to 2L / 2E" -- the student
+        // passes the FYLSX and moves on to 2L/3L/4L study rather than
+        // becoming an attorney.
+        title = RoadTrack.current.featureTitle
         view.backgroundColor = UIColor(named: "Background") ?? .systemBackground
 
         if #available(iOS 13.0, *) {
@@ -663,7 +666,7 @@ final class RoadToEsquireHeaderView: UIView {
     }
 
     private func buildUI() {
-        titleLabel.text = "Road to Esquire"
+        titleLabel.text = RoadTrack.current.featureTitle
         titleLabel.font = UIFont.appFont(name: Constants.Font.LatoBold, size: 20)
         titleLabel.textColor = .label
 

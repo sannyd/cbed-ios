@@ -158,6 +158,11 @@ final class AppViewController: UIViewController {
                 StoreKitService.shared.verifyReceipt(receipt, completion: { isPurchased, monthType in
                     print("[Remote Config] verifyReceipt finish")
                     CurrentMembershipType = monthType
+                    // V261215 -- record WHEN the guest bought the plan,
+                    // so the expiry can be derived from the exam in that
+                    // month, the same way the backend does for a
+                    // signed-in student.
+                    Storage.guestPurchaseDate = Date()
                     self.showMainApp(using: appDelegate)
                 })
             } else {

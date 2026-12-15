@@ -181,6 +181,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ app: UIApplication) {
+        // V261215 -- expire a paid plan whose exam has been sat.
+        // A student drops back to Free; a tutor never does.
+        MembershipExpiryService.applyExpiryIfNeeded()
+
         if Storage.isEnableFaceID {
             if let faceIDExpireDate = Storage.faceIDExpireDate {
                 if Date() > faceIDExpireDate {

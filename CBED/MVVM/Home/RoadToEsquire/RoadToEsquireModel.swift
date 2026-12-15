@@ -290,6 +290,24 @@ enum RoadTrack: CaseIterable {
         RoadZone.levelCount * stonesPerLevel
     }
 
+    /// The feature's title.
+    ///
+    /// The Baby Bar is NOT a road to becoming an attorney: the
+    /// student passes the FYLSX and moves on to 2L/3L/4L study.  So
+    /// the Baby Bar's road is a "Road to 2L / 2E", while the Standard
+    /// Bar and the NextGen UBE keep the "Road to Esquire".
+    var featureTitle: String {
+        switch self {
+        case .babyBar: return "Road to 2L / 2E"
+        case .standardBar, .nextGenUBE: return "Road to Esquire"
+        }
+    }
+
+    /// The feature's title in CAPS, for the showcase's eyebrow.
+    var featureTitleUppercased: String {
+        featureTitle.uppercased()
+    }
+
     /// The backend level's name, for the exam screen.
     var levelName: String {
         switch self {
@@ -368,11 +386,11 @@ enum RoadTrack: CaseIterable {
                                      "Practice exam folders",
                                      "12 Baby Bar sections complete"],
                               track: self),
-                RoadMilestone(title: "Rising 2L",
+                RoadMilestone(title: "Rising 2L / 2E",
                               rank: .summerAssociate,
                               ordinal: 4,
                               gear: ["Passed the Baby Bar (FYLSX)",
-                                     "Cleared for 2L, 3L & 4L study",
+                                     "Cleared for 2L / 2E (E2) upper-division study",
                                      "All 21 Baby Bar sections complete"],
                               track: self)
             ]

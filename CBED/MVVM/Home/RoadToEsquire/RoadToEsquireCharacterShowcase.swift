@@ -179,7 +179,7 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         card.clipsToBounds = true
 
         // ── Text ────────────────────────────────────────────────
-        eyebrowLabel.text = "ROAD TO ESQUIRE"
+        eyebrowLabel.text = track.featureTitleUppercased
         eyebrowLabel.font = UIFont.appFont(name: Constants.Font.LatoBold, size: 11)
         eyebrowLabel.textColor = Self.gold
         eyebrowLabel.textAlignment = .center

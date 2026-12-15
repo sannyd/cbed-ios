@@ -75,7 +75,8 @@ final class RoadToEsquireBannerView: UIView {
         avatarImageView.layer.cornerRadius = 18
         avatarImageView.clipsToBounds = true
 
-        titleLabel.text = "Road to Esquire"
+        // Set in `configure(with:)`: the Baby Bar's road is a "Road
+        // to 2L / 2E", not a "Road to Esquire".
         titleLabel.font = UIFont.appFont(name: Constants.Font.LatoBold, size: 14)
         titleLabel.textColor = .label
 
@@ -176,6 +177,10 @@ final class RoadToEsquireBannerView: UIView {
         avatarImageView.image = progress.currentZoneMilestone.rank.image(style: style)
         rankLabel.text = progress.currentZoneMilestone.title
         countLabel.text = "\(progress.completedCount)/\(progress.totalStones)"
+
+        // The feature's title follows the track: the Baby Bar's road
+        // is a "Road to 2L / 2E", not a "Road to Esquire".
+        titleLabel.text = progress.track.featureTitle
 
         updateProgressBar(fraction: progress.progressFraction)
     }

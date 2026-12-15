@@ -453,6 +453,11 @@ final class ScoreboardViewController: UIViewController {
                 // never emits for any reason.
                 self.currentExamCycle = selected
                 self.refreshGradingChipsVisibility()
+                // The countdown follows the selected cohort, so
+                // picking "Baby Bar Jun" shows the Baby Bar exam date
+                // (the 4th Tuesday in June) rather than the Bar
+                // Exam's date.
+                self.updateCountdownForSelectedCycle()
             })
             .disposed(by: disposeBag)
 
@@ -724,18 +729,62 @@ final class ScoreboardViewController: UIViewController {
     // MARK: - Countdown (unchanged from prior implementation)
 
     private func updateCountdown(for memberPlan: MemberPlan) {
+        // A TUTOR never expires and never drops to Free.  Their
+        // countdown follows the Bar Exam cycle instead: it rolls from
+        // February to July once the February exam has passed, and
+        // back to the next February once July has passed.
+        if let profile = Storage.profileInfo, profile.isTutor || profile.isEmailZoom {
+            let exam = RoadExamPolicy.nextExam(forTutor: Date())
+            applyCountdown(countdownConfiguration(for: exam))
+            return
+        }
+
+        // The Baby Bar (FYLSX) sits on the FOURTH Tuesday of June or
+        // October; the Bar Exam on the LAST Tuesday of its month.
+        //
+        // The countdown follows the SELECTED exam cycle first, so
+        // picking "Baby Bar Jun" shows the Baby Bar exam date, and
+        // falls back to the student's own plan otherwise.
+        if let config = countdownConfiguration(for: currentExamCycle) {
+            applyCountdown(config)
+            return
+        }
         guard let config = countdownConfiguration(for: memberPlan) else {
             countdownTimer?.invalidate()
             countdownTimer = nil
             countdownContainerView.isHidden = true
             return
         }
+        applyCountdown(config)
+    }
 
+    private func applyCountdown(_ config: (month: Int, title: String, subtitle: String)) {
         countdownContainerView.isHidden = false
         labelCountdownTitle.text = config.title
         labelCountdownSubtitle.text = config.subtitle
         refreshCountdown(forMonth: config.month)
         startCountdownTimer(forMonth: config.month)
+    }
+
+    /// The countdown configuration for a named exam.
+    private func countdownConfiguration(for exam: RoadExam) -> (month: Int, title: String, subtitle: String) {
+        switch exam {
+        case .july:
+            return (month: 7, title: "July Exam", subtitle: "Until the last Tuesday in July")
+        case .february:
+            return (month: 2, title: "February Exam", subtitle: "Until the last Tuesday in February")
+        case .babyBarJune:
+            return (month: 6, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in June")
+        case .babyBarOctober:
+            return (month: 10, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in October")
+        }
+    }
+
+    /// Refresh the countdown for the cohort the student is looking
+    /// at, falling back to their own membership plan.
+    private func updateCountdownForSelectedCycle() {
+        let plan = Storage.profileInfo?.memberPlan ?? .free
+        updateCountdown(for: plan)
     }
 
     private func startCountdownTimer(forMonth month: Int) {
@@ -757,12 +806,56 @@ final class ScoreboardViewController: UIViewController {
         labelCountdownValue.text = formattedCountdown(until: targetDate)
     }
 
+    /// The countdown target for a month.
+    ///
+    /// June and October are the Baby Bar's months and sit on the
+    /// FOURTH Tuesday; every other month is the Bar Exam on the LAST
+    /// Tuesday.  Both roll into the next year once they have passed.
+    ///
+    /// The maths lives in `RoadExamPolicy`, which is shared with the
+    /// NotificationScheduler and the plan-expiry check so the three
+    /// can never disagree again.
+    private func nextAssignedBarExamDate(forMonth month: Int,
+                                         referenceDate: Date = Date()) -> Date? {
+        let exam: RoadExam
+        switch month {
+        case 6:  exam = .babyBarJune
+        case 10: exam = .babyBarOctober
+        case 2:  exam = .february
+        default: exam = .july
+        }
+        return exam.nextDate(after: referenceDate)
+    }
+
+    /// The countdown configuration for the SELECTED exam cycle.
+    ///
+    /// The Baby Bar cohorts get their own target dates; the July and
+    /// February cohorts keep the Bar Exam's last-Tuesday date.
+    private func countdownConfiguration(for cycle: ExamCycle) -> (month: Int, title: String, subtitle: String)? {
+        switch cycle {
+        case .babyBarJun:
+            return (month: 6, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in June")
+        case .babyBarOct:
+            return (month: 10, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in October")
+        case .july:
+            return (month: 7, title: "July Exam", subtitle: "Until the last Tuesday in July")
+        case .feb:
+            return (month: 2, title: "February Exam", subtitle: "Until the last Tuesday in February")
+        case .emailZoom:
+            return nil
+        }
+    }
+
     private func countdownConfiguration(for memberPlan: MemberPlan) -> (month: Int, title: String, subtitle: String)? {
         switch memberPlan {
         case .proBarFeb:
             return (month: 2, title: "February Exam", subtitle: "Until the last Tuesday in February")
         case .proBarJul:
             return (month: 7, title: "July Exam", subtitle: "Until the last Tuesday in July")
+        case .babybarJun:
+            return (month: 6, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in June")
+        case .babybarOct:
+            return (month: 10, title: "Baby Bar Exam", subtitle: "Until the 4th Tuesday in October")
         default:
             return nil
         }
@@ -775,15 +868,6 @@ final class ScoreboardViewController: UIViewController {
         let minutes = (totalSeconds % 3_600) / 60
         let seconds = totalSeconds % 60
         return String(format: "%02dd %02dh %02dm %02ds", days, hours, minutes, seconds)
-    }
-
-    private func nextAssignedBarExamDate(forMonth month: Int, referenceDate: Date = Date()) -> Date? {
-        let currentYear = countdownCalendar.component(.year, from: referenceDate)
-        for year in [currentYear, currentYear + 1] {
-            guard let examDate = lastTuesday(ofMonth: month, year: year) else { continue }
-            if examDate >= referenceDate { return examDate }
-        }
-        return nil
     }
 
     private func lastTuesday(ofMonth month: Int, year: Int) -> Date? {

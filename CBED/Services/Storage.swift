@@ -28,6 +28,13 @@ enum StorageKey: String {
     case notificationSchedule
     case avatarStyle
     case pendingRoadZoneCelebration
+    /// V261215 -- the date a GUEST bought their plan.
+    ///
+    /// A guest has no server-side `membership` date, so the app
+    /// stores the purchase date locally and derives the expiry the
+    /// same way the backend does for a signed-in student: the exam in
+    /// that month.
+    case guestPurchaseDate
 }
 
 enum StorageType {

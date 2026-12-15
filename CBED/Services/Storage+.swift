@@ -356,6 +356,27 @@ extension Storage {
         return location
     }
     
+    /// The signed-in student's profile.
+    ///
+    /// V261215 -- the SETTER applies the post-exam expiry, so a
+    /// server profile refresh can never resurrect an expired paid
+    /// plan.
+    ///
+    /// The backend owns `member_plan`, and `/api/profile/update_info/`
+    /// does NOT accept a plan field, so the server keeps reporting
+    /// the plan the student bought even after their exam has been
+    /// sat.  Every write of a freshly-fetched profile therefore
+    /// re-applies the expiry rule, which is what
+    /// `MembershipExpiryService` owns.
+    ///
+    /// Applying it HERE -- in the single setter every caller goes
+    /// through -- covers all nine write sites at once: the App
+    /// bootstrap, the Exam screen, the in-app purchase flow, Login,
+    /// Settings, and the Update Profile screen.  A per-caller call
+    /// would be one more place to forget.
+    ///
+    /// A TUTOR is never downgraded: their access rolls from one Bar
+    /// Exam to the next instead of expiring.
     static var profileInfo: ProfileInfoM? {
         get {
             let userDefaults = UserDefaults.standard
@@ -370,10 +391,36 @@ extension Storage {
         set {
             let userDefaults = UserDefaults.standard
             do {
-                try userDefaults.setObject(newValue, forKey: StorageKey.profileInfo.rawValue)
+                let resolved = newValue.map { MembershipExpiryService.resolveExpiry(for: $0) }
+                try userDefaults.setObject(resolved, forKey: StorageKey.profileInfo.rawValue)
             } catch {
                 Log.e(error.localizedDescription)
             }
+        }
+    }
+
+    /// The date a guest bought their plan.
+    ///
+    /// V261215 -- a guest's membership has no server-side expiry
+    /// date, so the purchase date is stored locally and used to work
+    /// out which exam cycle the plan covers.
+    static var guestPurchaseDate: Date? {
+        get {
+            guard let data = Storage.get(key: StorageKey.guestPurchaseDate.rawValue,
+                                         storageType: .userDefault),
+                  let value = String(data: data, encoding: .utf8) else {
+                return nil
+            }
+            return ISO8601DateFormatter().date(from: value)
+        }
+        set {
+            guard let newValue else {
+                Storage.remove(key: StorageKey.guestPurchaseDate.rawValue, storageType: .userDefault)
+                return
+            }
+            Storage.set(value: ISO8601DateFormatter().string(from: newValue).data(using: .utf8),
+                        forKey: StorageKey.guestPurchaseDate.rawValue,
+                        storageType: .userDefault)
         }
     }
 

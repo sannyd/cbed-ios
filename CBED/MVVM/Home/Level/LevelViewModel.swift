@@ -42,13 +42,23 @@ struct LevelViewModel: ViewModel {
             .map { items -> [LevelM] in
                 if !IsEnableLogin {
                     if let currentMembership = CurrentMembershipType {
-                        switch currentMembership {
-                        case .ProBarFeb,
-                             .ProBarJul:
+                        // V261215 -- a guest whose exam has been sat is
+                        // Free, so they lose the paid level list.
+                        let plan = MembershipExpiryService.effectivePlan(
+                            plan: MembershipExpiryService.plan(for: currentMembership)
+                        )
+                        switch plan {
+                        case .proBarFeb,
+                             .proBarJul:
                             return items
-                        case .BabyBarJun,
-                             .BabyBarOct:
+                        case .babybarJun,
+                             .babybarOct:
                             return items.filter { $0.id != 10 }
+                        case .free:
+                            let freeIDs: [Int] = Storage.examLocation == .mpre
+                                ? [8, 17]
+                                : [8]
+                            return items.filter { freeIDs.contains($0.id) }
                         }
                     } else {
                         // V11.1: MPRE Drills (17) is restricted to the
@@ -132,6 +142,18 @@ struct LevelViewModel: ViewModel {
             filteredLevels.removeAll { $0.id == 40 }
         }
         
+        // V261215 -- the CA Essay Drills (9) are for the California
+        // Bar, so a Baby Bar student never sees them.  The Baby Bar
+        // (FYLSX) is 3 MBE subjects and essays; there is no
+        // California essay component in it at all.
+        //
+        // The level list is built from the BACKEND's list, and the
+        // California exam location's `allowLevelIDs` still contains
+        // 9, so it has to be removed here.
+        if isBabyBarStudent {
+            filteredLevels.removeAll { $0.id == 9 }
+        }
+        
         if allowedIDs.contains(40), canShowMixedMBESets, !filteredLevels.contains(where: { $0.id == 40 }) {
             filteredLevels.insert(LevelM(id: 40, name: "Mixed MBE Sets"),
                                   at: filteredLevels.firstIndex(where: { $0.id == 5 }).map { $0 + 1 } ?? filteredLevels.count)
@@ -140,9 +162,38 @@ struct LevelViewModel: ViewModel {
         return filteredLevels
     }
 
+    /// Whether the student is on the California Baby Bar.
+    ///
+    /// Logged in, it is their membership plan; a guest, it is the
+    /// in-app purchase they made.  Both are checked, because the
+    /// guest path has no `Storage.profileInfo` at all.
+    private var isBabyBarStudent: Bool {
+        if IsEnableLogin {
+            // V261215 -- the EFFECTIVE plan: a Baby Bar student whose
+            // exam has been sat is Free, and a Free student is not a
+            // Baby Bar student.
+            guard let profile = Storage.profileInfo else { return false }
+            switch MembershipExpiryService.effectivePlan(plan: profile.memberPlan,
+                                                         isTutor: profile.isTutor || profile.isEmailZoom) {
+            case .babybarJun, .babybarOct:
+                return true
+            default:
+                return false
+            }
+        }
+        switch CurrentMembershipType {
+        case .BabyBarJun, .BabyBarOct:
+            return true
+        default:
+            return false
+        }
+    }
+
     private var canShowMixedMBESets: Bool {
         if IsEnableLogin {
-            switch Storage.profileInfo?.memberPlan {
+            guard let profile = Storage.profileInfo else { return false }
+            switch MembershipExpiryService.effectivePlan(plan: profile.memberPlan,
+                                                         isTutor: profile.isTutor || profile.isEmailZoom) {
             case .proBarFeb, .proBarJul:
                 return true
             default:

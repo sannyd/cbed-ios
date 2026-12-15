@@ -294,7 +294,11 @@ final class LevelViewController: UIViewController {
                     return
                 }
                 
-                switch profile.memberPlan {
+                // V261215 -- the EFFECTIVE plan: a student whose
+                // exam has been sat is Free again, so the "unlock"
+                // prompt comes back.
+                switch MembershipExpiryService.effectivePlan(plan: profile.memberPlan,
+                                                              isTutor: profile.isTutor || profile.isEmailZoom) {
                 case .free:
                     self?.unlockView.isHidden = false
                 default:
@@ -344,10 +348,14 @@ final class LevelViewController: UIViewController {
 
     private var isCurrentUserSubscriber: Bool {
         if IsEnableLogin {
-            guard let memberPlan = Storage.profileInfo?.memberPlan else {
+            // V261215 -- the EFFECTIVE plan, so a student whose
+            // exam has been sat is treated as Free.
+            guard let profile = Storage.profileInfo else {
                 return false
             }
-            return memberPlan != .free
+            let plan = MembershipExpiryService.effectivePlan(plan: profile.memberPlan,
+                                                             isTutor: profile.isTutor || profile.isEmailZoom)
+            return plan != .free
         }
 
         return CurrentMembershipType != nil

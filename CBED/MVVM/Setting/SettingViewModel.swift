@@ -111,6 +111,11 @@ struct SettingViewModel: ViewModel {
                 if let receipt = receipt {
                     StoreKitService.shared.verifyReceipt(receipt, completion: { isPurchased, monthType in
                         CurrentMembershipType = monthType
+                        // V261215 -- record WHEN the guest bought the plan,
+                        // so the expiry can be derived from the exam in that
+                        // month, the same way the backend does for a
+                        // signed-in student.
+                        Storage.guestPurchaseDate = Date()
                         observer.onNext(())
                     })
                 } else {
