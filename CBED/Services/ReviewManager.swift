@@ -28,7 +28,10 @@ final class ReviewManager {
 
     init(
         userDefaults: UserDefaults = .standard,
-        appStoreAppID: String = "1234567890"
+        // V261216 — the REAL App Store id.  The old placeholder
+        // "1234567890" made `openAppStorePage()` open a DIFFERENT app,
+        // and made the write-review prompt point at the wrong listing.
+        appStoreAppID: String = "1466447387"
     ) {
         self.userDefaults = userDefaults
         self.appStoreAppID = appStoreAppID

@@ -17,6 +17,11 @@ protocol RoadToEsquireNavigatorType {
     func openSection(_ stone: RoadStone)
     /// Open the map itself (used by the Home banner).
     func openRoadToEsquire()
+    /// V261216 — open the paywall.
+    ///
+    /// A Free student who taps a LOCKED stone or a LOCKED rank card
+    /// lands here, so the locked content has a next step.
+    func openPaywall()
 }
 
 final class RoadToEsquireNavigator: RoadToEsquireNavigatorType {
@@ -48,6 +53,19 @@ final class RoadToEsquireNavigator: RoadToEsquireNavigatorType {
                 self.pushExam(for: detail)
             })
             .disposed(by: disposeBag)
+    }
+
+    /// V261216 — push the paywall.
+    ///
+    /// It is the SAME self-serve screen the Home screen's promo strip
+    /// opens, so the tiers, the StoreKit products and the purchase
+    /// flow are identical -- a student is never shown a different,
+    /// smaller offer because they came from the map.
+    func openPaywall() {
+        let vc: InAppPurchaseViewController = StoryboardManager.getVCFromHomeSB()
+        vc.viewModel = .init(useCase: InAppPurchaseUseCase(),
+                             navigator: InAppPurchaseNavigator(navigationController: navigationController))
+        navigationController.pushViewController(vc, animated: true)
     }
 
     func openRoadToEsquire() {

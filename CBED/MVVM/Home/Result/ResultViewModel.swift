@@ -92,7 +92,15 @@ struct ResultViewModel: ViewModel {
     let useCase: ResultUseCaseType
     let navigator: ResultNavigatorType
     let result: SaveResultResponseM
-    
+
+    /// V261216 — the section's name, e.g. "Level 1 - Torts".
+    ///
+    /// The share card names the level and the subject, so the name
+    /// has to travel with the result.  It is optional because the
+    /// screen can be created without it (e.g. from a test), and the
+    /// card falls back to a generic label in that case.
+    let sectionName: String?
+
     weak var publisher: PublishSubject<ResultViewModelPublisher>?
     
     func transform(_ input: Input, disposeBag: DisposeBag) -> Output {

@@ -66,6 +66,56 @@ final class RoadToEsquireViewController: UIViewController {
 
         buildUI()
         bindViewModel()
+        setupShareButton()
+    }
+
+    /// V261216 — the "Share" bar button.
+    ///
+    /// It shares the student's RANK: their avatar, the rank they have
+    /// reached and how many sections they have cleared.  That is the
+    /// journey card, not the per-drill card -- the drill card belongs
+    /// to the Result screen, and the map is about the whole road.
+    private func setupShareButton() {
+        let share = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.up"),
+                                    style: .plain,
+                                    target: self,
+                                    action: #selector(handleShareTapped))
+        share.accessibilityLabel = "Share"
+        navigationItem.rightBarButtonItem = share
+    }
+
+    @objc private func handleShareTapped() {
+        guard let progress = latestProgress else { return }
+        let card = makeRankFlexCard(progress: progress)
+        let earned = progress.track.earnedMilestone(completedCount: progress.completedCount)
+        let ac = ViralShare.makeFlexActivityViewController(card: card,
+                                                           rankTitle: earned.title,
+                                                           featureTitle: progress.track.featureTitle,
+                                                           completedCount: completedCountText(progress: progress))
+        if presentedViewController is UIActivityViewController { return }
+        present(ac, animated: true)
+    }
+
+    /// The rank-flex card for the student's current progress.
+    ///
+    /// It names the MILESTONE the student has earned, not the RANK.
+    /// On the Baby Bar several milestones share one rank's artwork --
+    /// "1L Scholar" and "1L Student" both use the Rank 1 sprite -- so
+    /// the rank's own title would name the wrong milestone.
+    private func makeRankFlexCard(progress: RoadProgress) -> UIImage {
+        let milestone = progress.track.earnedMilestone(completedCount: progress.completedCount)
+        let content = ViralShareCard.FlexContent(avatar: milestone.rank.image(style: currentStyle),
+                                                 rankTitle: milestone.title,
+                                                 featureTitle: progress.track.featureTitle,
+                                                 completedCount: completedCountText(progress: progress))
+        return ViralShareCard.renderFlex(content)
+    }
+
+    /// "24 sections complete" -- the unit depends on the track.
+    private func completedCountText(progress: RoadProgress) -> String {
+        let unit = progress.track == .nextGenUBE ? "level" : "section"
+        let count = progress.completedCount
+        return "\(count) \(unit)\(count == 1 ? "" : "s") complete"
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -241,9 +291,23 @@ final class RoadToEsquireViewController: UIViewController {
         for zone in progress.zones {
             let zoneHeader = RoadToEsquireZoneHeaderView()
             zoneHeader.onPreviewTapped = { [weak self] in
-                self?.presentShowcase(for: zone.milestone,
-                                      unlockedRanks: progress.unlockedRanks,
-                                      track: progress.track)
+                guard let self else { return }
+                // V261216 — a Free student who taps a LOCKED level's
+                // rank badge goes to the paywall instead of the
+                // showcase.  The showcase is a "what you are working
+                // toward" screen, and a Free student has nothing to
+                // work toward until they buy a plan.
+                //
+                // A PAID student keeps the existing behaviour: the
+                // showcase opens, and it shows the LOCKED state for
+                // the levels they have not reached yet.
+                if self.isFreeUser, !progress.isZoneUnlocked(zone) {
+                    self.presentPaywall()
+                    return
+                }
+                self.presentShowcase(for: zone.milestone,
+                                     unlockedRanks: progress.unlockedRanks,
+                                     track: progress.track)
             }
             // A level's rank is unlocked once its zone is complete, and
             // also while the student is WORKING IN it — so Level 1 is
@@ -407,6 +471,43 @@ final class RoadToEsquireViewController: UIViewController {
         }
     }
 
+    // MARK: - Paywall
+
+    /// Whether the student is on a Free plan.
+    ///
+    /// It follows the SAME rule the Home screen's promo strip uses:
+    /// a signed-in student is Free when their profile's plan is `.free`,
+    /// and a guest is Free when they have no membership.  Anything
+    /// else is a paid student, whose existing behaviour is untouched.
+    private var isFreeUser: Bool {
+        if IsEnableLogin {
+            guard let plan = Storage.profileInfo?.memberPlan else { return true }
+            return plan == .free
+        }
+        return CurrentMembershipType == nil
+    }
+
+    /// Push the self-serve paywall.
+    ///
+    /// It is the same screen the Home screen's promo strip opens, so
+    /// the tiers and the purchase flow are identical.
+    private func presentPaywall() {
+        // A modal may be up (the showcase, for instance); the paywall
+        // is pushed on the navigation stack, so any modal has to go
+        // first or the push would land on the wrong screen.
+        if let presented = presentedViewController {
+            presented.dismiss(animated: false) { [weak self] in
+                self?.pushPaywall()
+            }
+            return
+        }
+        pushPaywall()
+    }
+
+    private func pushPaywall() {
+        viewModel.navigator.openPaywall()
+    }
+
     // MARK: - Showcase
 
     /// Open the character showcase on a rank.
@@ -428,11 +529,18 @@ final class RoadToEsquireViewController: UIViewController {
                                                             style: currentStyle,
                                                             track: activeTrack,
                                                             milestone: milestone,
-                                                            unlockedMilestones: live?.unlockedMilestones)
+                                                            unlockedMilestones: live?.unlockedMilestones,
+                                                            completedCount: live?.completedCount ?? 0)
         showcase.onStyleChanged = { [weak self] style in
             self?.currentStyle = style
             self?.refreshAvatars(style: style)
             self?.refreshZonePreviews(style: style)
+        }
+        // V261216 — a Free student who taps a LOCKED rank card goes to
+        // the paywall.  The showcase cannot push it (it is presented
+        // over this screen), so it asks the map to do it.
+        showcase.onPaywallRequested = { [weak self] in
+            self?.presentPaywall()
         }
         present(showcase, animated: true)
     }

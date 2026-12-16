@@ -125,22 +125,103 @@ final class ResultViewController: UIViewController {
             .forEach { $0.disposed(by: disposeBag) }
     }
     
+    /// V261216 — share the student's result.
+    ///
+    /// The old code took a RAW SCREENSHOT of this view and handed it,
+    /// the title and the App Store URL straight to the activity view
+    /// controller.  That meant the recipient saw the student's own
+    /// status bar and the app's buttons, the screenshot went to EVERY
+    /// service (including Mail, where a phone screen grab looked like
+    /// a phone photo), and iMessage rendered a bare blue URL with no
+    /// preview at all.
+    ///
+    /// Now a purpose-DRAWN card is shared instead: the student's own
+    /// avatar, their rank, the level and subject, the score and a
+    /// peer-challenge badge.  It is wrapped in a `UIActivityItemSource`
+    /// so each service gets the right item, and the link carries
+    /// `LPLinkMetadata` so Messages, Facebook and X render a real
+    /// preview.
     func showSharingVC() {
-        let screenshot = takeScreenshot()
+        let card = makeShareCard()
+        let levelSubject = shareLevelSubject()
+        let score = shareScore()
 
-        let title = "This is how I’m going to pass the next exam!"
-        let url = URL(string: "https://apps.apple.com/us/app/bar-exam-drills/id1466447387")!
-        let ac = UIActivityViewController(activityItems: [screenshot, title , url], applicationActivities: nil)
+        let ac = ViralShare.makeActivityViewController(card: card,
+                                                      levelSubject: levelSubject,
+                                                      score: score,
+                                                      rankTitle: shareRankTitle(),
+                                                      featureTitle: RoadTrack.current.featureTitle,
+                                                      avatar: shareAvatar())
+        // The share sheet must not be presented while another one is
+        // up, or UIKit refuses to present it and the tap does
+        // nothing.
+        if presentedViewController is UIActivityViewController { return }
         present(ac, animated: true)
     }
-    
-    private func takeScreenshot() -> UIImage {
-        let bounds = UIScreen.main.bounds
-        UIGraphicsBeginImageContextWithOptions(bounds.size, true, 0.0)
-        self.view.drawHierarchy(in: bounds, afterScreenUpdates: true)
-        let img = UIGraphicsGetImageFromCurrentImageContext()
-        UIGraphicsEndImageContext()
-        
-        return img!
+
+    /// The level and subject the student just cleared.
+    ///
+    /// The section's name is the backend's own "Level 1 - Torts", so
+    /// it is used verbatim.  A student who clears the drill without a
+    /// section name (which only happens off the normal exam path)
+    /// gets a generic label rather than an empty card.
+    private func shareLevelSubject() -> String {
+        viewModel.sectionName ?? "a Bar Exam Drill"
+    }
+
+    /// The score, e.g. "8 / 10".
+    private func shareScore() -> String {
+        let correct = viewModel.result.correct ?? 0
+        let total = viewModel.result.total ?? 0
+        return "\(correct) / \(total)"
+    }
+
+    /// The level the student just cleared.
+    ///
+    /// It comes from the section's own name -- "Level 3 - Torts" is
+    /// level 3 -- because that is the same level the map shows for the
+    /// stone the student came from.  A drill with no section name
+    /// (which only happens off the normal exam path) is level 1.
+    private func shareLevel() -> Int {
+        guard let name = viewModel.sectionName else { return 1 }
+        // "Level 3 - Torts" -> 3
+        let words = name.split(whereSeparator: { $0.isWhitespace })
+        // The number is the SECOND word ("Level" is the first), so the
+        // search starts after it.
+        guard let levelWord = words.dropFirst().first(where: { Int($0) != nil }) else { return 1 }
+        return Int(levelWord) ?? 1
+    }
+
+    /// The student's rank title.
+    ///
+    /// It is the rank of the milestone that covers the level the
+    /// student just cleared, which is the same milestone the map
+    /// shows for that level.
+    private func shareRankTitle() -> String {
+        let track = RoadTrack.current
+        return track.milestone(forLevel: shareLevel()).title
+    }
+
+    /// The student's avatar sprite for the milestone they are at.
+    ///
+    /// It is the milestone's ARTWORK rank, which on the Baby Bar
+    /// differs from its title -- "Rising 2L / 2E" shows the Rank 2
+    /// sprite -- so the rank is taken from the milestone, never from
+    /// its title.
+    private func shareAvatar() -> UIImage? {
+        let track = RoadTrack.current
+        let rank = track.milestone(forLevel: shareLevel()).rank
+        return rank.image(style: Storage.resolvedAvatarStyle)
+    }
+
+    /// Draw the share card.
+    private func makeShareCard() -> UIImage {
+        let content = ViralShareCard.Content(avatar: shareAvatar(),
+                                             rankTitle: shareRankTitle(),
+                                             featureTitle: RoadTrack.current.featureTitle,
+                                             levelSubject: shareLevelSubject(),
+                                             score: shareScore(),
+                                             challenge: "Can you hit 90% to unlock the next level?")
+        return ViralShareCard.render(content)
     }
 }

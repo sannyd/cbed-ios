@@ -190,6 +190,7 @@
 		78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E21802944A66732A341C7341 /* RoadToEsquireBannerView.swift */; };
 		7A1C0A9A2FC0011100C0DE01 /* AudioFeedbackManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0A992FC0011100C0DE01 /* AudioFeedbackManager.swift */; };
 		9956347F8693FC5EFDE75A8E /* RoadToEsquireCharacterShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12346E45C4183072E1AA677A /* RoadToEsquireCharacterShowcase.swift */; };
+		A1B2C3D4000123450000AA02 /* ViralShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000123450000AA01 /* ViralShareCard.swift */; };
 		B0D542C8C8665629BAFB96A0 /* MembershipExpiryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E2E2F8136F503EA0DC3B50 /* MembershipExpiryService.swift */; };
 		B0E2E2F8136F503EA0DC3B50 /* MembershipExpiryService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MembershipExpiryService.swift; sourceTree = "<group>"; };
 		5149A8674F6F5434A1731271 /* RoadExamPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CE6FA14FA4A516798754202 /* RoadExamPolicy.swift */; };
@@ -284,6 +285,7 @@
 		0772BDF1273A8D2AE6C9A084 /* RoadToEsquireAvatarPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireAvatarPicker.swift; sourceTree = "<group>"; };
 		0F0996382E0ADE3100D04485 /* SubscriptionPlanM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionPlanM.swift; sourceTree = "<group>"; };
 		12346E45C4183072E1AA677A /* RoadToEsquireCharacterShowcase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireCharacterShowcase.swift; sourceTree = "<group>"; };
+		A1B2C3D4000123450000AA01 /* ViralShareCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ViralShareCard.swift; sourceTree = "<group>"; };
 		180C44C92695F5E700416335 /* InAppPurchaseNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseNavigator.swift; sourceTree = "<group>"; };
 		180C44CA2695F5E700416335 /* InAppPurchaseUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseUseCase.swift; sourceTree = "<group>"; };
 		180C44CB2695F5E700416335 /* InAppPurchaseViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseViewController.swift; sourceTree = "<group>"; };
@@ -651,6 +653,7 @@
 				184ABC222684EAC9004048A5 /* ResultNavigator.swift */,
 				184ABC232684EAC9004048A5 /* ResultUseCase.swift */,
 				184ABC242684EAC9004048A5 /* ResultViewController.swift */,
+				A1B2C3D4000123450000AA01 /* ViralShareCard.swift */,
 				184ABC252684EAC9004048A5 /* ResultViewModel.swift */,
 			);
 			path = Result;
@@ -1631,6 +1634,7 @@
 				78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */,
 				1209A31FF3CC767AD8A4DBC5 /* RoadToEsquireAvatarPicker.swift in Sources */,
 				9956347F8693FC5EFDE75A8E /* RoadToEsquireCharacterShowcase.swift in Sources */,
+				A1B2C3D4000123450000AA02 /* ViralShareCard.swift in Sources */,
 				B0D542C8C8665629BAFB96A0 /* MembershipExpiryService.swift in Sources */,
 				5149A8674F6F5434A1731271 /* RoadExamPolicy.swift in Sources */,
 			);
@@ -1804,7 +1808,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 261215;
+				MARKETING_VERSION = 261216;
 				PRODUCT_BUNDLE_IDENTIFIER = com.barexamdrills.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -1828,7 +1832,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 261215;
+				MARKETING_VERSION = 261216;
 				PRODUCT_BUNDLE_IDENTIFIER = com.barexamdrills.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -1859,7 +1863,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 261215;
+				MARKETING_VERSION = 261216;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.barexamdrills.app.CBED-Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1893,7 +1897,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
-				MARKETING_VERSION = 261215;
+				MARKETING_VERSION = 261216;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.barexamdrills.app.CBED-Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

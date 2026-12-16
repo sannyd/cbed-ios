@@ -57,7 +57,7 @@ protocol ExamNavigatorType {
                              level: LevelM,
                              explainationLink: String?,
                              shouldUseContinueButtonTitle: Bool)
-    func pushToResultVC(result: SaveResultResponseM)
+    func pushToResultVC(result: SaveResultResponseM, sectionName: String?)
     func pushToPreviewWebView(usefulLinkURL: String)
     func popViewController()
 }
@@ -192,11 +192,12 @@ struct ExamNavigator: ExamNavigatorType {
         }
     }
     
-    func pushToResultVC(result: SaveResultResponseM) {
+    func pushToResultVC(result: SaveResultResponseM, sectionName: String?) {
         let resultVC: ResultViewController = StoryboardManager.getVCFromHomeSB()
         resultVC.viewModel = .init(useCase: ResultUseCase(),
                                    navigator: ResultNavigator(navigationController: navigationController),
-                                   result: result)
+                                   result: result,
+                                   sectionName: sectionName)
         resultVC.viewModel.publisher = resultViewPublisher
         navigationController.pushViewController(resultVC, animated: true)
     }

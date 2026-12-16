@@ -104,6 +104,21 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     private let styleButton = UIButton(type: .system)
     private let styleRow = UIStackView()
     private let closeButton = UIButton(type: .system)
+    /// V261216 — the "Share Milestone" button.
+    private let shareButton = UIButton(type: .system)
+
+    /// V261216 — called when a Free student taps a LOCKED rank card.
+    ///
+    /// The showcase is presented OVER the map, so it cannot push the
+    /// paywall itself.  It asks the map to do it, and the map dismisses
+    /// this modal and pushes the paywall.
+    var onPaywallRequested: (() -> Void)?
+
+    /// V261216 — how many sections the student has cleared.
+    ///
+    /// It is the count the map already knows, passed in rather than
+    /// re-fetched, so the share card can state it.
+    private let completedCount: Int
 
     /// One sprite per rank, in rank order.
     private var pageImages: [UIImageView] = []
@@ -132,12 +147,14 @@ final class RoadCharacterShowcaseViewController: UIViewController {
          style: AvatarStyle,
          track: RoadTrack = .standardBar,
          milestone: RoadMilestone? = nil,
-         unlockedMilestones: [RoadMilestone]? = nil) {
+         unlockedMilestones: [RoadMilestone]? = nil,
+         completedCount: Int = 0) {
         self.initialRank = rank
         self.unlockedMilestones = unlockedMilestones
             ?? track.milestones.filter { unlockedRanks.contains($0.rank) }
         self.style = style
         self.track = track
+        self.completedCount = completedCount
         // The milestone the showcase opens on: the one whose ARTWORK
         // is `rank` and which is on the student's track.  On the
         // Baby Bar several milestones share a rank, so the caller
@@ -207,6 +224,13 @@ final class RoadCharacterShowcaseViewController: UIViewController {
             let imageView = UIImageView()
             imageView.contentMode = .scaleAspectFit
             imageView.image = milestone.rank.image(style: style)
+            // V261216 — the character IS the rank card, and tapping it
+            // is what a Free student does when the rank is locked.
+            // The tap is on the image, so it does not fight the
+            // pager's own horizontal swipe.
+            imageView.isUserInteractionEnabled = true
+            imageView.addGestureRecognizer(UITapGestureRecognizer(target: self,
+                                                                   action: #selector(handleRankCardTapped)))
             pager.addSubview(imageView)
             pageImages.append(imageView)
         }
@@ -276,6 +300,18 @@ final class RoadCharacterShowcaseViewController: UIViewController {
             styleButtons[avatarStyle] = button
         }
 
+        // V261216 — "Share Milestone".
+        //
+        // It shares the MILESTONE the student is looking at, which is
+        // the rank card's own subject, not the rank they have earned.
+        shareButton.setTitle("Share Milestone", for: .normal)
+        shareButton.titleLabel?.font = UIFont.appFont(name: Constants.Font.LatoBold, size: 14)
+        shareButton.setTitleColor(Self.gold, for: .normal)
+        shareButton.layer.borderWidth = 1.5
+        shareButton.layer.borderColor = Self.gold.withAlphaComponent(0.6).cgColor
+        shareButton.layer.cornerRadius = 12
+        shareButton.addTarget(self, action: #selector(handleShareMilestone), for: .touchUpInside)
+
         closeButton.setTitle("Done", for: .normal)
         closeButton.titleLabel?.font = UIFont.appFont(name: Constants.Font.LatoBold, size: 15)
         closeButton.setTitleColor(.white, for: .normal)
@@ -295,6 +331,7 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         contentStack.addArrangedSubview(gearContainer)
         contentStack.addArrangedSubview(styleButton)
         contentStack.addArrangedSubview(styleRow)
+        contentStack.addArrangedSubview(shareButton)
         contentStack.addArrangedSubview(closeButton)
 
         scrollView.showsVerticalScrollIndicator = false
@@ -367,6 +404,10 @@ final class RoadCharacterShowcaseViewController: UIViewController {
 
         styleRow.snp.makeConstraints { make in
             make.height.equalTo(38)
+        }
+
+        shareButton.snp.makeConstraints { make in
+            make.height.equalTo(42)
         }
 
         closeButton.snp.makeConstraints { make in
@@ -541,6 +582,79 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         pager.setContentOffset(CGPoint(x: pager.bounds.width * CGFloat(next), y: 0),
                                animated: true)
         renderCurrentRank()
+    }
+
+    // MARK: - Sharing
+
+    /// V261216 — share the milestone the student is looking at.
+    ///
+    /// It is the same rank-flex card the map's Share button uses, so
+    /// the artwork, the link preview and the copy are identical --
+    /// the student sees the same card whether they shared from the
+    /// map or from inside a rank.
+    @objc private func handleShareMilestone() {
+        let card = makeRankFlexCard()
+        let ac = ViralShare.makeFlexActivityViewController(card: card,
+                                                           rankTitle: currentMilestone.title,
+                                                           featureTitle: track.featureTitle,
+                                                           completedCount: completedCountText())
+        if presentedViewController is UIActivityViewController { return }
+        present(ac, animated: true)
+    }
+
+    /// The rank-flex card for the milestone on screen.
+    private func makeRankFlexCard() -> UIImage {
+        let content = ViralShareCard.FlexContent(avatar: currentMilestone.rank.image(style: style),
+                                                 rankTitle: currentMilestone.title,
+                                                 featureTitle: track.featureTitle,
+                                                 completedCount: completedCountText())
+        return ViralShareCard.renderFlex(content)
+    }
+
+    /// "24 sections complete" -- the unit depends on the track.
+    private func completedCountText() -> String {
+        let unit = track == .nextGenUBE ? "level" : "section"
+        return "\(completedCount) \(unit)\(completedCount == 1 ? "" : "s") complete"
+    }
+
+    // MARK: - Paywall
+
+    /// V261216 — the student tapped the character on the rank card.
+    ///
+    /// For a PAID student this is a no-op: the showcase is already
+    /// open and already shows the LOCKED state for that rank, and
+    /// their existing behaviour is untouched.
+    ///
+    /// For a FREE student the locked rank is a dead end, so it goes to
+    /// the paywall instead.  The paywall is pushed by the MAP (this
+    /// screen is presented over it), so the request is handed back to
+    /// the map.
+    @objc private func handleRankCardTapped() {
+        guard !isUnlocked(currentMilestone) else { return }
+        guard isFreeUser else { return }
+        requestPaywallForLockedRank()
+    }
+
+    /// Whether the student is on a Free plan.
+    ///
+    /// It follows the SAME rule the Home screen's promo strip uses:
+    /// a signed-in student is Free when their profile's plan is
+    /// `.free`, and a guest is Free when they have no membership.
+    private var isFreeUser: Bool {
+        if IsEnableLogin {
+            guard let plan = Storage.profileInfo?.memberPlan else { return true }
+            return plan == .free
+        }
+        return CurrentMembershipType == nil
+    }
+
+    /// V261216 — a Free student tapped a LOCKED rank card.
+    ///
+    /// The card they tapped is the milestone on screen.  The paywall
+    /// is pushed by the MAP (this screen is presented over it), so the
+    /// request is handed back to it.
+    private func requestPaywallForLockedRank() {
+        onPaywallRequested?()
     }
 
     @objc private func handleToggleStyleRow() {
