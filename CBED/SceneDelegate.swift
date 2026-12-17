@@ -52,6 +52,45 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         appVC.viewModel = .init(useCase: AppUseCase(), navigator: AppNavigator())
         window.rootViewController = appVC
         window.makeKeyAndVisible()
+
+        // V261216 -- the viral referral loop.
+        //
+        // A challenge link can arrive in TWO ways, and both have to be
+        // caught:
+        //
+        //   * `connectionOptions.userActivities` -- a Universal Link,
+        //     which iOS delivers when the app is opened BY the link.
+        //   * `connectionOptions.urlContexts` -- the app's own
+        //     `barexamdrills://` scheme.
+        //
+        // The code and the section are persisted here, before
+        // anything else happens, so they survive the app being killed
+        // before the student has signed in.
+        captureReferralLink(from: connectionOptions)
+    }
+
+    /// V261216 -- capture an incoming challenge link.
+    ///
+    /// It stores the referral code and the section so the drill can be
+    /// launched once the app has settled.  A URL that is not a
+    /// challenge link is ignored, so the ordinary Facebook and Google
+    /// sign-in redirects are unaffected.
+    private func captureReferralLink(from options: UIScene.ConnectionOptions) {
+        // The app's own scheme.
+        for context in options.urlContexts {
+            if ReferralChallengeLauncher.handle(url: context.url) {
+                return
+            }
+        }
+
+        // A Universal Link.
+        for activity in options.userActivities {
+            guard activity.activityType == NSUserActivityTypeBrowsingWeb,
+                  let url = activity.webpageURL else { continue }
+            if ReferralChallengeLauncher.handle(url: url) {
+                return
+            }
+        }
     }
 
     func sceneDidDisconnect(_ scene: UIScene) {
@@ -64,6 +103,23 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             AppDelegate.shared?.window = nil
         }
         self.window = nil
+    }
+
+    /// V261216 -- a challenge link tapped while the app is running.
+    ///
+    /// iOS delivers the Universal Link here rather than through
+    /// `connectionOptions`, so the same capture runs.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+        guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
+              let url = userActivity.webpageURL else { return }
+        _ = ReferralChallengeLauncher.handle(url: url)
+    }
+
+    /// V261216 -- the app's own scheme, while the app is running.
+    func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        for context in URLContexts {
+            _ = ReferralChallengeLauncher.handle(url: context.url)
+        }
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {

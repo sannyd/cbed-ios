@@ -723,7 +723,9 @@ struct ExamViewModel: ViewModel {
                 // V261216 — the share card names the level and the
                 // subject, so the section's name has to reach the
                 // Result screen.
-                navigator.pushToResultVC(result: result, sectionName: sectionDetail.name)
+                navigator.pushToResultVC(result: result,
+                                         sectionName: sectionDetail.name,
+                                         sectionId: sectionDetail.id)
             })
             .disposed(by: disposeBag)
         

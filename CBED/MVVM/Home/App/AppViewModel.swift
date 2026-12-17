@@ -48,6 +48,15 @@ struct AppViewModel: ViewModel {
                         Analytics.setUserID(String(uid))
                     }
                     isProfileLoaded = true
+                    // V261216 -- the viral referral loop.
+                    //
+                    // A guest who tapped a challenge link and then
+                    // signed in now has a token, so the drill can be
+                    // fetched and launched.  The App screen attempts
+                    // the launch on its own `viewDidAppear`, but that
+                    // ran before the token existed.
+                    NotificationCenter.default.post(name: .referralProfileReady,
+                                                   object: nil)
                 }
             })
             .mapToVoid()

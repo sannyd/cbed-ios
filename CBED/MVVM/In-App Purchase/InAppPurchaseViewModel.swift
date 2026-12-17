@@ -179,7 +179,15 @@ struct InAppPurchaseViewModel: ViewModel {
                     
                     // Read receiptData
                     return useCase
-                        .purchaseMembership(request: PurchaseMembershipRequestM(receiptData: receiptString))
+                        // V261216 -- the referral loop's attribution.
+                        //
+                        // The code is the one the student ARRIVED with
+                        // (the referrer's code), and the campaign
+                        // records that the purchase came through the
+                        // referral loop.
+                        .purchaseMembership(request: PurchaseMembershipRequestM(receiptData: receiptString,
+                                                                              referralCode: ReferralState.code,
+                                                                              campaign: ReferralState.code == nil ? nil : ReferralConstants.referralCampaign))
                         .trackError(errorTracker)
                         .trackActivity(activityIndicator)
                         .map { _ in }

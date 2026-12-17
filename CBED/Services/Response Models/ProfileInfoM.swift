@@ -170,6 +170,23 @@ struct ProfileInfoM: Codable {
     let currentNgLrptSectionName: String?
     let currentNgMcq1ChoiceSectionName: String?
     let currentNgMcq2ChoiceSectionName: String?
+    /// V261216 -- the viral referral loop.
+    ///
+    /// `referralCode` is the student's OWN 8-character shareable code.
+    /// It goes into every share link, so a friend who taps it is
+    /// attributed to this student.
+    ///
+    /// `successfulReferrals` is how many people they have brought in,
+    /// and `hasMentorBadge` is whether that is at least one -- it
+    /// unlocks the gold "Managing Partner" aura style and puts a gold
+    /// MENTOR badge on their scoreboard row.
+    ///
+    /// All three are optional: an older backend sends none of them, and
+    /// the defensive decoder turns a missing key into nil rather than
+    /// throwing.
+    let referralCode: String?
+    let successfulReferrals: Int?
+    let hasMentorBadge: Bool?
 
     enum CodingKeys: String, CodingKey {
         case id = "id"
@@ -202,6 +219,9 @@ struct ProfileInfoM: Codable {
         case currentNgLrptSectionName = "current_ng_lrpt_section_name"
         case currentNgMcq1ChoiceSectionName = "current_ng_mcq_1_choice_section_name"
         case currentNgMcq2ChoiceSectionName = "current_ng_mcq_2_choice_section_name"
+        case referralCode = "referral_code"
+        case successfulReferrals = "successful_referrals"
+        case hasMentorBadge = "has_mentor_badge"
     }
 
     /// Defensive decoder: every field uses `decodeIfPresent` so a missing
@@ -278,6 +298,11 @@ struct ProfileInfoM: Codable {
         currentNgLrptSectionName         = try c.decodeIfPresent(String.self, forKey: .currentNgLrptSectionName)
         currentNgMcq1ChoiceSectionName   = try c.decodeIfPresent(String.self, forKey: .currentNgMcq1ChoiceSectionName)
         currentNgMcq2ChoiceSectionName   = try c.decodeIfPresent(String.self, forKey: .currentNgMcq2ChoiceSectionName)
+        // V261216 -- the viral referral loop.  All three default to nil
+        // so an older backend (which sends none of them) still decodes.
+        referralCode        = try c.decodeIfPresent(String.self, forKey: .referralCode)
+        successfulReferrals = try c.decodeIfPresent(Int.self,    forKey: .successfulReferrals)
+        hasMentorBadge      = (try c.decodeIfPresent(Bool.self,   forKey: .hasMentorBadge)) ?? false
     }
 
     /// Convenience initializer for in-memory placeholders (used by
@@ -311,7 +336,10 @@ struct ProfileInfoM: Codable {
          currentNgSptSectionName: String? = nil,
          currentNgLrptSectionName: String? = nil,
          currentNgMcq1ChoiceSectionName: String? = nil,
-         currentNgMcq2ChoiceSectionName: String? = nil) {
+         currentNgMcq2ChoiceSectionName: String? = nil,
+         referralCode: String? = nil,
+         successfulReferrals: Int? = nil,
+         hasMentorBadge: Bool? = nil) {
         self.id = id
         self.email = email
         self.avatar = avatar
@@ -342,5 +370,8 @@ struct ProfileInfoM: Codable {
         self.currentNgLrptSectionName = currentNgLrptSectionName
         self.currentNgMcq1ChoiceSectionName = currentNgMcq1ChoiceSectionName
         self.currentNgMcq2ChoiceSectionName = currentNgMcq2ChoiceSectionName
+        self.referralCode = referralCode
+        self.successfulReferrals = successfulReferrals
+        self.hasMentorBadge = hasMentorBadge
     }
 }

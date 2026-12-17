@@ -286,7 +286,10 @@ final class RoadCharacterShowcaseViewController: UIViewController {
         styleRow.spacing = 8
         styleRow.distribution = .fillEqually
         styleRow.isHidden = true
-        for avatarStyle in AvatarStyle.allCases {
+        // V261216 -- the Managing Partner is only offered once the
+        // student has earned it.  `allCases` excludes it, so this is
+        // the only place the locked style can appear.
+        for avatarStyle in AvatarStyle.availableStyles(isUnlocked: ReferralRewards.hasManagingPartnerUnlocked) {
             let button = UIButton(type: .system)
             button.setTitle(avatarStyle.displayName, for: .normal)
             button.titleLabel?.font = UIFont.appFont(name: Constants.Font.LatoRegular, size: 13)
@@ -594,10 +597,13 @@ final class RoadCharacterShowcaseViewController: UIViewController {
     /// map or from inside a rank.
     @objc private func handleShareMilestone() {
         let card = makeRankFlexCard()
+        // V261216 -- the share link carries the student's own referral
+        // code, so the friend who taps it is attributed to them.
         let ac = ViralShare.makeFlexActivityViewController(card: card,
                                                            rankTitle: currentMilestone.title,
                                                            featureTitle: track.featureTitle,
-                                                           completedCount: completedCountText())
+                                                           completedCount: completedCountText(),
+                                                           referralCode: Storage.profileInfo?.referralCode)
         if presentedViewController is UIActivityViewController { return }
         present(ac, animated: true)
     }

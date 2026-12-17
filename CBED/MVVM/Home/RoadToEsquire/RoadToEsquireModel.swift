@@ -51,11 +51,47 @@ enum AvatarStyle: String, CaseIterable {
     case masculine
     case neutral
 
+    /// V261216 -- the "Managing Partner" style.
+    ///
+    /// It is NOT in `allCases`: the three styles above are the
+    /// student's CHOICE about how they are drawn, and they are always
+    /// offered.  The Managing Partner is an ACHIEVEMENT -- it is only
+    /// available once the student has referred at least one person
+    /// through the referral loop -- so it is offered through
+    /// `availableStyles(isUnlocked:)` and never through `allCases`.
+    ///
+    /// Keeping it out of `allCases` matters: every screen that
+    /// iterates `allCases` to build its style picker would otherwise
+    /// offer a locked style to everyone.
+    case managingPartner
+
+    /// The styles that are always available.
+    ///
+    /// They are the student's choice about how they are drawn, and
+    /// they are offered to every student from the first launch.
+    static var publicStyles: [AvatarStyle] {
+        [.feminine, .masculine, .neutral]
+    }
+
+    /// The styles the student may choose from.
+    ///
+    /// - Parameter isUnlocked: whether the student has earned the
+    ///   Managing Partner, which the backend reports as
+    ///   `has_mentor_badge` / `successful_referrals >= 1`.
+    static func availableStyles(isUnlocked: Bool) -> [AvatarStyle] {
+        guard isUnlocked else { return publicStyles }
+        return publicStyles + [.managingPartner]
+    }
+
+    /// Whether this style is locked behind the referral loop.
+    var isLockedStyle: Bool { self == .managingPartner }
+
     var displayName: String {
         switch self {
         case .feminine: return "Feminine"
         case .masculine: return "Masculine"
         case .neutral:   return "Neutral"
+        case .managingPartner: return "Managing Partner"
         }
     }
 }
@@ -188,18 +224,29 @@ enum RoadRank: Int, CaseIterable {
     /// "Esquire" and is now "Powerhouse Attorney"), but the asset
     /// FILENAMES do not.  Deriving the slug from the title broke the
     /// artwork the moment the title changed.
-    func assetName(style: AvatarStyle) -> String {
-        let slug: String
+    /// The rank's asset slug, e.g. "1l_student".
+    var rankSlug: String {
         switch self {
-        case .firstYearStudent: slug = "1l_student"
-        case .summerAssociate:  slug = "summer_associate"
-        case .lawGraduate:       slug = "law_graduate"
-        case .barCandidate:      slug = "bar_candidate"
-        case .barExaminee:       slug = "bar_examinee"
-        case .swornInAttorney:   slug = "sworn_in_attorney"
-        case .esquire:           slug = "esquire"
+        case .firstYearStudent: return "1l_student"
+        case .summerAssociate:  return "summer_associate"
+        case .lawGraduate:       return "law_graduate"
+        case .barCandidate:      return "bar_candidate"
+        case .barExaminee:       return "bar_examinee"
+        case .swornInAttorney:   return "sworn_in_attorney"
+        case .esquire:           return "esquire"
         }
-        return "avatar_\(style.rawValue)_\(slug)"
+    }
+
+    func assetName(style: AvatarStyle) -> String {
+        // V261216 -- the Managing Partner has its own asset family.
+        //
+        // It is not a rank: it is the SAME rank silhouette wrapped in
+        // a gold aura, so the asset is named
+        // `avatar_managing_partner_<rank>`.
+        if style == .managingPartner {
+            return "avatar_managing_partner_\(rankSlug)"
+        }
+        return "avatar_\(style.rawValue)_\(rankSlug)"
     }
 
     func image(style: AvatarStyle) -> UIImage? {

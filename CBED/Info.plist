@@ -109,6 +109,9 @@
 			<array>
 				<string>com.googleusercontent.apps.660482726170-lbmu7vtnugfrm6tb03oetv44361v7tci</string>
 				<string>fb2285640901660909</string>
+				<!-- V261216 -- the referral loop's own scheme, so a
+				     challenge link opens the app directly. -->
+				<string>barexamdrills</string>
 			</array>
 		</dict>
 	</array>

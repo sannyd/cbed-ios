@@ -225,6 +225,22 @@ struct ScoreM: Codable {
     /// can verify the cohort it received and fall back safely.
     let isNextgen: Bool
 
+    /// V261216 -- the viral referral loop.
+    ///
+    /// `hasMentorBadge` is true when this student has referred at
+    /// least one person, and it is what puts the gold MENTOR badge
+    /// next to their name on the leaderboard.
+    ///
+    /// It defaults to false so an older backend (which sends neither
+    /// field) still decodes cleanly.
+    let hasMentorBadge: Bool
+
+    /// V261216 -- this student's own referral code.
+    let referralCode: String?
+
+    /// V261216 -- how many people this student has referred.
+    let successfulReferrals: Int
+
     enum CodingKeys: String, CodingKey {
         case id = "id"
         case name = "name"
@@ -247,6 +263,10 @@ struct ScoreM: Codable {
         case currentNgMcq2ChoiceSectionName = "current_ng_mcq_2_choice_section_name"
         case isEmailZoom = "is_email_zoom"
         case isNextgen = "is_nextgen"
+        // V261216 -- the viral referral loop.
+        case hasMentorBadge = "has_mentor_badge"
+        case referralCode = "referral_code"
+        case successfulReferrals = "successful_referrals"
     }
 
     init(from decoder: Decoder) throws {
@@ -277,6 +297,11 @@ struct ScoreM: Codable {
         // V261209: defaults to false so an older backend (without
         // `is_nextgen`) still decodes cleanly.
         isNextgen = (try? c.decode(Bool.self, forKey: .isNextgen)) ?? false
+        // V261216 -- the viral referral loop.  Both default safely so an
+        // older backend still decodes.
+        hasMentorBadge = (try? c.decode(Bool.self, forKey: .hasMentorBadge)) ?? false
+        referralCode = try c.decodeIfPresent(String.self, forKey: .referralCode)
+        successfulReferrals = (try? c.decode(Int.self, forKey: .successfulReferrals)) ?? 0
     }
 
     func encode(to encoder: Encoder) throws {
@@ -302,5 +327,9 @@ struct ScoreM: Codable {
         try c.encodeIfPresent(currentNgMcq2ChoiceSectionName, forKey: .currentNgMcq2ChoiceSectionName)
         try c.encode(isEmailZoom, forKey: .isEmailZoom)
         try c.encode(isNextgen, forKey: .isNextgen)
+        // V261216 -- the viral referral loop.
+        try c.encode(hasMentorBadge, forKey: .hasMentorBadge)
+        try c.encodeIfPresent(referralCode, forKey: .referralCode)
+        try c.encode(successfulReferrals, forKey: .successfulReferrals)
     }
 }

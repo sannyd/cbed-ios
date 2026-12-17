@@ -37,6 +37,64 @@ final class ResultViewController: UIViewController {
         setupFonts()
         setupConfettiView()
         bindViewModel()
+
+        // V261216 -- the viral referral loop.
+        //
+        // The student arrived through a challenge link, so this drill
+        // is the one the sharer challenged them to.  When it ends:
+        //
+        //   * the referral is claimed, which attaches the referrer and
+        //     increments their `successful_referrals`
+        //   * the student is sent to the self-serve paywall, because a
+        //     challenge that does not unlock anything is not worth
+        //     taking
+        //
+        // The claim happens FIRST, so the referral is recorded even if
+        // the student backs out of the paywall.
+        if ReferralState.code != nil {
+            claimReferralAndRouteToPaywall()
+        }
+    }
+
+    /// V261216 -- claim the referral, then open the paywall.
+    private func claimReferralAndRouteToPaywall() {
+        guard let code = ReferralState.code else { return }
+
+        let sectionId = ReferralState.sectionId
+        let score = viewModel.result.correct
+
+        let disposeBag = DisposeBag()
+        AppUseCase()
+            .claimReferral(body: ReferralClaimRequestM(code: code,
+                                                       section_id: sectionId,
+                                                       score: score))
+            .observe(on: MainScheduler.instance)
+            .subscribe(onSuccess: { [weak self] (response: ReferralClaimResponseM) in
+                // The claim is done either way -- the backend is
+                // idempotent, so a second claim cannot double-count.
+                ReferralState.clear()
+                self?.routeToPaywall()
+            }, onFailure: { [weak self] (_: Error) in
+                // A guest has no account to attach the referrer to, so
+                // the claim cannot succeed.  The student still gets
+                // the paywall -- they took the drill, they should see
+                // what it unlocks.
+                ReferralState.clear()
+                self?.routeToPaywall()
+            })
+            .disposed(by: disposeBag)
+    }
+
+    /// V261216 -- push the self-serve paywall.
+    ///
+    /// It is the SAME screen the Home screen's promo strip opens, so
+    /// the tiers and the purchase flow are identical.
+    private func routeToPaywall() {
+        guard let navigationController = navigationController else { return }
+        let vc: InAppPurchaseViewController = StoryboardManager.getVCFromHomeSB()
+        vc.viewModel = .init(useCase: InAppPurchaseUseCase(),
+                             navigator: InAppPurchaseNavigator(navigationController: navigationController))
+        navigationController.pushViewController(vc, animated: true)
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -146,12 +204,17 @@ final class ResultViewController: UIViewController {
         let levelSubject = shareLevelSubject()
         let score = shareScore()
 
+        // V261216 -- the share link carries the student's own referral
+        // code, so the friend who taps it is attributed to them.
         let ac = ViralShare.makeActivityViewController(card: card,
                                                       levelSubject: levelSubject,
                                                       score: score,
                                                       rankTitle: shareRankTitle(),
                                                       featureTitle: RoadTrack.current.featureTitle,
-                                                      avatar: shareAvatar())
+                                                      avatar: shareAvatar(),
+                                                      referralCode: Storage.profileInfo?.referralCode,
+                                                      sectionId: viewModel.sectionId,
+                                                      scoreValue: viewModel.result.correct)
         // The share sheet must not be presented while another one is
         // up, or UIKit refuses to present it and the tap does
         // nothing.

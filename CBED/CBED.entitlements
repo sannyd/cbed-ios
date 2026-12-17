@@ -6,5 +6,15 @@
 	<array>
 		<string>group.com.cbed.share</string>
 	</array>
+	<!-- V261216 -- Associated Domains, for Universal Links.
+	     The host is the API host, which serves both the challenge
+	     page and the apple-app-site-association file.
+	     Without this entitlement iOS never hands a
+	     /challenge/ link to the app, and the link just opens
+	     Safari. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:api.barexamdrills.com</string>
+	</array>
 </dict>
 </plist>

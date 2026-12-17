@@ -200,8 +200,18 @@ extension Storage {
 
     /// The chosen avatar style, defaulting to `.neutral` when the
     /// student has not picked one yet.
+    ///
+    /// V261216 -- a LOCKED style (the "Managing Partner") falls back
+    /// to `.neutral` when the student has not earned it.  The style
+    /// can only have been stored by a student who had earned it, but
+    /// the check keeps the invariant local: a locked style is never
+    /// rendered for a student who does not have it.
     static var resolvedAvatarStyle: AvatarStyle {
-        return avatarStyle ?? .neutral
+        let style = avatarStyle ?? .neutral
+        if style.isLockedStyle && !ReferralRewards.hasManagingPartnerUnlocked {
+            return .neutral
+        }
+        return style
     }
 
     /// V261215 — the zone index the student has just finished, pending

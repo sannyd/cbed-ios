@@ -58,6 +58,22 @@ final class AppViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         bindViewModel()
+
+        // V261216 -- the viral referral loop.
+        //
+        // When the profile arrives, a pending challenge drill can be
+        // launched (it needs a token to fetch the section with).
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(handleReferralProfileReady),
+                                               name: .referralProfileReady,
+                                               object: nil)
+    }
+
+    /// V261216 -- the profile arrived; launch the challenge drill.
+    @objc private func handleReferralProfileReady() {
+        DispatchQueue.main.async { [weak self] in
+            self?.tryLaunchChallengeDrill()
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -67,6 +83,25 @@ final class AppViewController: UIViewController {
             AnalyticsParameterScreenName: screenClass,
             AnalyticsParameterScreenClass: screenClass
         ])
+
+        // V261216 -- the viral referral loop.
+        //
+        // The student arrived through a challenge link, so the drill
+        // is launched as soon as the app is up.
+        //
+        // It is attempted HERE and again when the profile arrives,
+        // because the drill needs a token to fetch the section with.
+        // A guest who signs in after tapping the link gets the drill
+        // too.
+        tryLaunchChallengeDrill()
+    }
+
+    /// V261216 -- launch the challenge drill, if one is pending.
+    private func tryLaunchChallengeDrill() {
+        guard ReferralState.code != nil else { return }
+        guard hasAccessToken else { return }
+        guard navigationController?.topViewController === self else { return }
+        ReferralChallengeLauncher.launchIfPending(from: self)
     }
 
     deinit {

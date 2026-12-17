@@ -190,6 +190,9 @@
 		78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E21802944A66732A341C7341 /* RoadToEsquireBannerView.swift */; };
 		7A1C0A9A2FC0011100C0DE01 /* AudioFeedbackManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1C0A992FC0011100C0DE01 /* AudioFeedbackManager.swift */; };
 		9956347F8693FC5EFDE75A8E /* RoadToEsquireCharacterShowcase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12346E45C4183072E1AA677A /* RoadToEsquireCharacterShowcase.swift */; };
+		A1B2C3D4000123450000AB02 /* ReferralService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000123450000AB01 /* ReferralService.swift */; };
+		A1B2C3D4000123450000AB04 /* ReferralRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000123450000AB03 /* ReferralRouter.swift */; };
+		A1B2C3D4000123450000AB06 /* ReferralChallengeLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000123450000AB05 /* ReferralChallengeLauncher.swift */; };
 		A1B2C3D4000123450000AA02 /* ViralShareCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000123450000AA01 /* ViralShareCard.swift */; };
 		B0D542C8C8665629BAFB96A0 /* MembershipExpiryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E2E2F8136F503EA0DC3B50 /* MembershipExpiryService.swift */; };
 		B0E2E2F8136F503EA0DC3B50 /* MembershipExpiryService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MembershipExpiryService.swift; sourceTree = "<group>"; };
@@ -253,6 +256,7 @@
 		FFD57719267371A300CC9CF1 /* ObservableType+.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFD57718267371A300CC9CF1 /* ObservableType+.swift */; };
 		FFD5771B2673722200CC9CF1 /* Validation+String.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFD5771A2673722200CC9CF1 /* Validation+String.swift */; };
 		FFE4D16E26AD7AA100594323 /* ScoreCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFE4D16C26AD7AA100594323 /* ScoreCell.swift */; };
+		A1B2C3D4000123450000AB08 /* ScoreboardMentorBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4000123450000AB07 /* ScoreboardMentorBadge.swift */; };
 		FFE4D16F26AD7AA100594323 /* ScoreCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = FFE4D16D26AD7AA100594323 /* ScoreCell.xib */; };
 /* End PBXBuildFile section */
 
@@ -285,6 +289,9 @@
 		0772BDF1273A8D2AE6C9A084 /* RoadToEsquireAvatarPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireAvatarPicker.swift; sourceTree = "<group>"; };
 		0F0996382E0ADE3100D04485 /* SubscriptionPlanM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionPlanM.swift; sourceTree = "<group>"; };
 		12346E45C4183072E1AA677A /* RoadToEsquireCharacterShowcase.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoadToEsquireCharacterShowcase.swift; sourceTree = "<group>"; };
+		A1B2C3D4000123450000AB01 /* ReferralService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReferralService.swift; sourceTree = "<group>"; };
+		A1B2C3D4000123450000AB03 /* ReferralRouter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReferralRouter.swift; sourceTree = "<group>"; };
+		A1B2C3D4000123450000AB05 /* ReferralChallengeLauncher.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReferralChallengeLauncher.swift; sourceTree = "<group>"; };
 		A1B2C3D4000123450000AA01 /* ViralShareCard.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ViralShareCard.swift; sourceTree = "<group>"; };
 		180C44C92695F5E700416335 /* InAppPurchaseNavigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseNavigator.swift; sourceTree = "<group>"; };
 		180C44CA2695F5E700416335 /* InAppPurchaseUseCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPurchaseUseCase.swift; sourceTree = "<group>"; };
@@ -531,6 +538,7 @@
 		FFD57718267371A300CC9CF1 /* ObservableType+.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "ObservableType+.swift"; sourceTree = "<group>"; };
 		FFD5771A2673722200CC9CF1 /* Validation+String.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "Validation+String.swift"; sourceTree = "<group>"; };
 		FFE4D16C26AD7AA100594323 /* ScoreCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreCell.swift; sourceTree = "<group>"; };
+		A1B2C3D4000123450000AB07 /* ScoreboardMentorBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScoreboardMentorBadge.swift; sourceTree = "<group>"; };
 		FFE4D16D26AD7AA100594323 /* ScoreCell.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = ScoreCell.xib; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -1173,6 +1181,8 @@
 				A1B2C3020000000000000010 /* CelebrationEffects.swift */,
 				5E71917C2FBDDE3C00F6A342 /* AppIconManager.swift */,
 				2D38B6872FBDC2B800D91A10 /* NotificationScheduler.swift */,
+				A1B2C3D4000123450000AB01 /* ReferralService.swift */,
+				A1B2C3D4000123450000AB05 /* ReferralChallengeLauncher.swift */,
 				1C2A0D982FEEA10000A1B2C3 /* ReviewManager.swift */,
 				FF0A916D26D2353E007DB4A8 /* StoreKitService.swift */,
 				FF0A916F26D23ECF007DB4A8 /* ReceiptM.swift */,
@@ -1191,6 +1201,7 @@
 				183E32E826A1E355006B4507 /* ProfileRouter.swift */,
 				18812AC126B1B0BD003A7CEF /* ScoreboardRouter.swift */,
 				18DA979A26B3158A003144ED /* PurchaseRouter.swift */,
+				A1B2C3D4000123450000AB03 /* ReferralRouter.swift */,
 			);
 			path = Router;
 			sourceTree = "<group>";
@@ -1227,6 +1238,7 @@
 			isa = PBXGroup;
 			children = (
 				FFE4D16C26AD7AA100594323 /* ScoreCell.swift */,
+				A1B2C3D4000123450000AB07 /* ScoreboardMentorBadge.swift */,
 				FFE4D16D26AD7AA100594323 /* ScoreCell.xib */,
 			);
 			path = Cells;
@@ -1575,6 +1587,7 @@
 				183E32ED26A1EAF0006B4507 /* UserDefaults+.swift in Sources */,
 				185B05F3267616BB00A17664 /* UserRouter.swift in Sources */,
 				FFE4D16E26AD7AA100594323 /* ScoreCell.swift in Sources */,
+				A1B2C3D4000123450000AB08 /* ScoreboardMentorBadge.swift in Sources */,
 				185B06332677C2FE00A17664 /* SectionCell.swift in Sources */,
 				FF0A917026D23ECF007DB4A8 /* ReceiptM.swift in Sources */,
 				185B060126761AAE00A17664 /* UIViewController+.swift in Sources */,
@@ -1634,6 +1647,9 @@
 				78AE65AD913F989EDC9D282B /* RoadToEsquireBannerView.swift in Sources */,
 				1209A31FF3CC767AD8A4DBC5 /* RoadToEsquireAvatarPicker.swift in Sources */,
 				9956347F8693FC5EFDE75A8E /* RoadToEsquireCharacterShowcase.swift in Sources */,
+				A1B2C3D4000123450000AB02 /* ReferralService.swift in Sources */,
+				A1B2C3D4000123450000AB04 /* ReferralRouter.swift in Sources */,
+				A1B2C3D4000123450000AB06 /* ReferralChallengeLauncher.swift in Sources */,
 				A1B2C3D4000123450000AA02 /* ViralShareCard.swift in Sources */,
 				B0D542C8C8665629BAFB96A0 /* MembershipExpiryService.swift in Sources */,
 				5149A8674F6F5434A1731271 /* RoadExamPolicy.swift in Sources */,

@@ -450,9 +450,13 @@ final class ViralShareItemSource: NSObject, UIActivityItemSource {
 enum ViralShare {
 
     /// The App Store link.
+    ///
+    /// It is the FALLBACK: a student with no referral code -- a guest
+    /// who has not signed in, or a student on a backend that predates
+    /// the referral loop -- shares this instead of a challenge link.
     static let appStoreURL = URL(string: "https://apps.apple.com/us/app/bar-exam-drills/id1466447387")!
 
-    /// The peer-challenge copy.
+    /// The peer's challenge copy.
     ///
     /// It is a CHALLENGE, not a boast: the whole point is that the
     /// recipient is invited to beat the score.
@@ -460,13 +464,27 @@ enum ViralShare {
         "Just cleared \(levelSubject) (\(score)) on Bar Exam Drills! Think you can hit 90% on your first try?"
     }
 
-    /// The peer-challenge copy for a rank card.
+    /// The peer's challenge copy for a rank card.
     ///
     /// The rank card invites the recipient to the same journey rather
     /// than to a single drill, so it names the rank and asks them to
     /// get there too.
     static func flexChallengeCopy(rankTitle: String, completedCount: String) -> String {
         "Working my way to \(rankTitle) on Bar Exam Drills — \(completedCount) so far! Think you can beat that?"
+    }
+
+    /// The link this share carries.
+    ///
+    /// It is the student's own challenge link -- carrying their
+    /// referral code, so the friend who taps it is attributed to
+    /// them -- and it falls back to the plain App Store link when
+    /// there is no code to carry.
+    static func referralLink(referralCode: String?,
+                             sectionId: Int?,
+                             score: Int?) -> URL {
+        ReferralService.shareLink(referralCode: referralCode,
+                                  sectionId: sectionId,
+                                  score: score) ?? appStoreURL
     }
 
     /// Build the share sheet for the student's RANK.
@@ -477,19 +495,23 @@ enum ViralShare {
     static func makeFlexActivityViewController(card: UIImage,
                                                rankTitle: String,
                                                featureTitle: String,
-                                               completedCount: String) -> UIActivityViewController {
+                                               completedCount: String,
+                                               referralCode: String? = nil,
+                                               sectionId: Int? = nil,
+                                               score: Int? = nil) -> UIActivityViewController {
         let text = flexChallengeCopy(rankTitle: rankTitle, completedCount: completedCount)
+        let link = referralLink(referralCode: referralCode, sectionId: sectionId, score: score)
 
         let metadata = LPLinkMetadata()
-        metadata.originalURL = appStoreURL
-        metadata.url = appStoreURL
+        metadata.originalURL = link
+        metadata.url = link
         metadata.title = "Bar Exam Drills"
         metadata.iconProvider = NSItemProvider(object: card)
 
         let items: [UIActivityItemSource] = [
-            ViralShareItemSource(kind: .image, card: card, text: text, url: appStoreURL, metadata: metadata),
-            ViralShareItemSource(kind: .text, card: nil, text: text, url: appStoreURL, metadata: metadata),
-            ViralShareItemSource(kind: .url, card: nil, text: text, url: appStoreURL, metadata: metadata)
+            ViralShareItemSource(kind: .image, card: card, text: text, url: link, metadata: metadata),
+            ViralShareItemSource(kind: .text, card: nil, text: text, url: link, metadata: metadata),
+            ViralShareItemSource(kind: .url, card: nil, text: text, url: link, metadata: metadata)
         ]
 
         return UIActivityViewController(activityItems: items, applicationActivities: nil)
@@ -504,21 +526,30 @@ enum ViralShare {
     ///   - rankTitle: the student's rank, e.g. "1L Student".
     ///   - featureTitle: the road's title, e.g. "Road to Esquire".
     ///   - avatar: the student's avatar sprite.
+    ///   - referralCode: the student's own referral code, so the link
+    ///     is attributed to them.  Nil falls back to the App Store
+    ///     link.
+    ///   - sectionId: the section the drill came from.
+    ///   - scoreValue: the numeric score, for the link's query string.
     /// - Returns: the configured activity view controller.
     static func makeActivityViewController(card: UIImage,
                                            levelSubject: String,
                                            score: String,
                                            rankTitle: String,
                                            featureTitle: String,
-                                           avatar: UIImage?) -> UIActivityViewController {
+                                           avatar: UIImage?,
+                                           referralCode: String? = nil,
+                                           sectionId: Int? = nil,
+                                           scoreValue: Int? = nil) -> UIActivityViewController {
         let text = challengeCopy(levelSubject: levelSubject, score: score)
+        let link = referralLink(referralCode: referralCode, sectionId: sectionId, score: scoreValue)
 
         // The link preview.  `originalURL` is what the service falls
         // back to when it cannot resolve the URL itself, and
         // `url` is the one it actually opens.
         let metadata = LPLinkMetadata()
-        metadata.originalURL = appStoreURL
-        metadata.url = appStoreURL
+        metadata.originalURL = link
+        metadata.url = link
         metadata.title = "Bar Exam Drills"
 
         // The card doubles as the link's preview image, so Messages
@@ -532,9 +563,9 @@ enum ViralShare {
         metadata.iconProvider = NSItemProvider(object: card)
 
         let items: [UIActivityItemSource] = [
-            ViralShareItemSource(kind: .image, card: card, text: text, url: appStoreURL, metadata: metadata),
-            ViralShareItemSource(kind: .text, card: nil, text: text, url: appStoreURL, metadata: metadata),
-            ViralShareItemSource(kind: .url, card: nil, text: text, url: appStoreURL, metadata: metadata)
+            ViralShareItemSource(kind: .image, card: card, text: text, url: link, metadata: metadata),
+            ViralShareItemSource(kind: .text, card: nil, text: text, url: link, metadata: metadata),
+            ViralShareItemSource(kind: .url, card: nil, text: text, url: link, metadata: metadata)
         ]
 
         return UIActivityViewController(activityItems: items, applicationActivities: nil)

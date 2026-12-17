@@ -28,6 +28,48 @@ final class RoadToEsquireAvatarPicker: UIView {
     /// requires a choice).
     var onCancel: (() -> Void)?
 
+    /// V261216 -- whether the student has earned the "Managing
+    /// Partner" style.
+    ///
+    /// The Managing Partner is unlocked by referring someone through
+    /// the referral loop, so it is only offered when the backend says
+    /// the student has at least one successful referral.
+    ///
+    /// It defaults to false, so a picker built without the flag (or
+    /// one shown before the profile has loaded) offers only the three
+    /// choice styles.
+    private(set) var isManagingPartnerUnlocked: Bool = false
+
+    /// V261216 -- offer (or withhold) the "Managing Partner" style.
+    ///
+    /// The option tiles are built when the view is created, so the
+    /// flag cannot simply be assigned: setting it has to rebuild the
+    /// row.  That is what this method does.
+    func setManagingPartnerUnlocked(_ unlocked: Bool) {
+        guard unlocked != isManagingPartnerUnlocked else { return }
+        isManagingPartnerUnlocked = unlocked
+        rebuildStyleOptions()
+    }
+
+    /// V261216 -- rebuild the style tiles for the current unlock state.
+    private func rebuildStyleOptions() {
+        for view in stack.arrangedSubviews {
+            stack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+        optionViews.removeAll()
+
+        for style in AvatarStyle.availableStyles(isUnlocked: isManagingPartnerUnlocked) {
+            let option = RoadToEsquireAvatarOptionView(style: style)
+            option.onTap = { [weak self] style in
+                self?.handleSelect(style)
+            }
+            optionViews[style] = option
+            stack.addArrangedSubview(option)
+        }
+        setSelected(Storage.avatarStyle)
+    }
+
     // MARK: - Subviews
 
     private let titleLabel = UILabel()
@@ -68,7 +110,12 @@ final class RoadToEsquireAvatarPicker: UIView {
         stack.distribution = .fillEqually
         stack.spacing = 12
 
-        for style in AvatarStyle.allCases {
+        // V261216 -- only the styles the student has earned.
+        //
+        // `allCases` deliberately EXCLUDES the Managing Partner, so
+        // this is the only place the locked style can appear, and it
+        // appears only once the backend says it is unlocked.
+        for style in AvatarStyle.availableStyles(isUnlocked: isManagingPartnerUnlocked) {
             let option = RoadToEsquireAvatarOptionView(style: style)
             option.onTap = { [weak self] style in
                 self?.handleSelect(style)

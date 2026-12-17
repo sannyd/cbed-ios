@@ -21,10 +21,45 @@ class ScoreCell: UICollectionViewCell, CellType {
     @IBOutlet weak var profileImageView: UIImageView!
     @IBOutlet weak var labelUserID: UILabel!
     @IBOutlet weak var labelUserPosition: UILabel!
-    
+
+    /// V261216 -- the gold MENTOR badge.
+    ///
+    /// It is added in code rather than in the XIB, because it is only
+    /// present on SOME rows -- the ones whose student has referred at
+    /// least one person -- and a hidden view in the XIB would sit in
+    /// the layout of every other row.
+    private var mentorBadge: ScoreboardMentorBadge?
+
     override func awakeFromNib() {
         super.awakeFromNib()
         // Initialization code
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        // V261216 -- the badge is per-row state, so a recycled cell
+        // must not inherit the previous row's badge.
+        mentorBadge?.removeFromSuperview()
+        mentorBadge = nil
+    }
+
+    /// V261216 -- show or hide the gold MENTOR badge.
+    private func setMentorBadge(visible: Bool) {
+        guard visible != (mentorBadge != nil) else { return }
+
+        if visible {
+            let badge = ScoreboardMentorBadge()
+            badge.translatesAutoresizingMaskIntoConstraints = false
+            contentView.addSubview(badge)
+            NSLayoutConstraint.activate([
+                badge.leadingAnchor.constraint(equalTo: labelUserID.trailingAnchor, constant: 8),
+                badge.centerYAnchor.constraint(equalTo: labelUserID.centerYAnchor)
+            ])
+            mentorBadge = badge
+        } else {
+            mentorBadge?.removeFromSuperview()
+            mentorBadge = nil
+        }
     }
     
     func populateData(_ data: ScoreM) {
@@ -35,6 +70,10 @@ class ScoreCell: UICollectionViewCell, CellType {
         }
 
         labelUserID.text = "ID - \(data.id)"
+
+        // V261216 -- the gold MENTOR badge, for a student who has
+        // referred at least one person through the referral loop.
+        setMentorBadge(visible: data.hasMentorBadge)
 
         if data.isEssay {
             // Essays chip selected — show the user's essay count prominently.

@@ -101,6 +101,14 @@ struct ResultViewModel: ViewModel {
     /// card falls back to a generic label in that case.
     let sectionName: String?
 
+    /// V261216 — the section's id, e.g. 55001.
+    ///
+    /// It rides along with the result so the share link can point at
+    /// the SAME drill the student just finished, which is what makes
+    /// the challenge meaningful.  It is optional for the same reason
+    /// `sectionName` is.
+    let sectionId: Int?
+
     weak var publisher: PublishSubject<ResultViewModelPublisher>?
     
     func transform(_ input: Input, disposeBag: DisposeBag) -> Output {

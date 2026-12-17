@@ -12,6 +12,12 @@ protocol ProfileUseCase {
     func getProfileInfo() -> Single<ProfileInfoM>
     func updateProfileInfo(request: UpdateProfileRequestM,
                            imageData: Data?) -> Single<ProfileInfoM>
+    /// V261216 -- claim a referral.
+    ///
+    /// It is on this protocol rather than a new one because the claim
+    /// is a PROFILE-shaped call: it attaches a referrer to the signed
+    /// in student and changes their referral state.
+    func claimReferral(body: ReferralClaimRequestM) -> Single<ReferralClaimResponseM>
 }
 
 extension ProfileUseCase {
@@ -72,5 +78,29 @@ extension ProfileUseCase {
             .shared
             .upload(multipartFormData: multipartFormData,
                     urlConvertible: ProfileRouter.updateProfileInfo)
+    }
+
+    /// V261216 -- claim the referral.
+    ///
+    /// A guest has no account to attach the referrer to, so the claim
+    /// is refused before it reaches the network and surfaces as a
+    /// clean failure rather than a false "no internet" alert.
+    func claimReferral(body: ReferralClaimRequestM) -> Single<ReferralClaimResponseM> {
+        guard hasAccessToken else {
+            return .error(AuthError.notAuthenticated)
+        }
+
+        var params = Parameters()
+        params["code"] = body.code
+        if let sectionId = body.section_id {
+            params["section_id"] = sectionId
+        }
+        if let score = body.score {
+            params["score"] = score
+        }
+
+        return APIClient
+            .shared
+            .request(ReferralRouter.claimReferral(params: params))
     }
 }

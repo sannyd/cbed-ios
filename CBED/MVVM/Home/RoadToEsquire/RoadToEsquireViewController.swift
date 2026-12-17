@@ -88,10 +88,13 @@ final class RoadToEsquireViewController: UIViewController {
         guard let progress = latestProgress else { return }
         let card = makeRankFlexCard(progress: progress)
         let earned = progress.track.earnedMilestone(completedCount: progress.completedCount)
+        // V261216 -- the share link carries the student's own referral
+        // code, so the friend who taps it is attributed to them.
         let ac = ViralShare.makeFlexActivityViewController(card: card,
                                                            rankTitle: earned.title,
                                                            featureTitle: progress.track.featureTitle,
-                                                           completedCount: completedCountText(progress: progress))
+                                                           completedCount: completedCountText(progress: progress),
+                                                           referralCode: Storage.profileInfo?.referralCode)
         if presentedViewController is UIActivityViewController { return }
         present(ac, animated: true)
     }
@@ -548,6 +551,9 @@ final class RoadToEsquireViewController: UIViewController {
     // MARK: - Picker
 
     private func presentAvatarPicker(firstVisit: Bool = false) {
+        // V261216 -- the "Managing Partner" style is only offered once
+        // the student has earned it by referring someone.
+        picker.setManagingPartnerUnlocked(ReferralRewards.hasManagingPartnerUnlocked)
         picker.setSelected(Storage.avatarStyle)
         picker.onCancel = { [weak self] in
             guard let self else { return }

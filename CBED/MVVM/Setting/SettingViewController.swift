@@ -301,6 +301,9 @@ final class SettingViewController: UIViewController {
     /// V261215 — present the 3-style picker.
     @objc private func handleAvatarStyleTapped() {
         let picker = RoadToEsquireAvatarPicker()
+        // V261216 -- the "Managing Partner" style is only offered once
+        // the student has earned it by referring someone.
+        picker.setManagingPartnerUnlocked(ReferralRewards.hasManagingPartnerUnlocked)
         picker.setSelected(Storage.avatarStyle)
         picker.onSelect = { [weak self] _ in
             self?.dismiss(animated: true)
