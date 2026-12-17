@@ -38,6 +38,20 @@ final class ResultViewController: UIViewController {
         setupConfettiView()
         bindViewModel()
 
+        // V261217 -- stop the confetti when the app is backgrounded.
+        //
+        // A `CAEmitterLayer` keeps emitting while the app is in the
+        // background, so the confetti carries on falling and is
+        // still mid-air when the app comes back to the foreground.
+        // That is exactly what happened on a warm launch: the
+        // student tapped their link in Messages, the app came
+        // forward, and the Result screen's confetti was still
+        // falling over the Home screen.
+        NotificationCenter.default.addObserver(self,
+                                               selector: #selector(handleAppBackgrounded),
+                                               name: UIApplication.didEnterBackgroundNotification,
+                                               object: nil)
+
         // V261216 -- the viral referral loop.
         //
         // The student arrived through a challenge link, so this drill
@@ -57,13 +71,37 @@ final class ResultViewController: UIViewController {
     }
 
     /// V261216 -- claim the referral, then open the paywall.
+    ///
+    /// V261217 -- the claim is SKIPPED when the student is claiming
+    /// their OWN code, but the paywall is still shown.
+    ///
+    /// The backend refuses a self-claim ("You cannot use your own
+    /// referral code"), so a student testing their own share link
+    /// would get a failing request every time.  That is correct
+    /// behaviour on the server -- but it must not stop the DRILL from
+    /// being launched, and it must not stop the student from seeing
+    /// what the drill unlocks.
+    ///
+    /// So the self-credit is skipped, and everything else proceeds
+    /// exactly as before.
     private func claimReferralAndRouteToPaywall() {
         guard let code = ReferralState.code else { return }
 
         let sectionId = ReferralState.sectionId
         let score = viewModel.result.correct
 
+        // Is this the student's own code?
+        let isOwnCode = (Storage.profileInfo?.referralCode?.uppercased() == code.uppercased())
+
         let disposeBag = DisposeBag()
+        if isOwnCode {
+            // Testing their own link: no credit is due, so no claim is
+            // made.  The drill and the paywall are unaffected.
+            ReferralState.clear()
+            routeToPaywall()
+            return
+        }
+
         AppUseCase()
             .claimReferral(body: ReferralClaimRequestM(code: code,
                                                        section_id: sectionId,
@@ -100,9 +138,51 @@ final class ResultViewController: UIViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         setupFonts()
+
+        // V261217 -- the confetti view is removed when the screen
+        // disappears (so it cannot bleed onto Home), so it is put
+        // back when the screen comes back.
+        if confettiView == nil {
+            setupConfettiView()
+        }
     }
-    
+
+    /// V261217 -- the confetti must not outlive the screen.
+    ///
+    /// `SwiftConfettiView` is an emitter layer that keeps throwing
+    /// confetti until it is told to stop.  The Result screen used to
+    /// start it and never stop it, so the confetti kept falling over
+    /// the Home screen after the student tapped "Back" -- the emitter
+    /// layer lives in the Result view, but the view was still in the
+    /// hierarchy (or its layer was still animating) while the Home
+    /// screen sat on top of it.
+    ///
+    /// It is stopped and REMOVED on the way out.  Removing the view
+    /// matters as well as stopping it: an emitter layer with a
+    /// `birthRate` of 0 still holds its cells, and a view that is
+    /// still in the hierarchy can still draw.
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        stopConfetti()
+    }
+
+    /// V261217 -- the app went to the background; stop the confetti.
+    @objc private func handleAppBackgrounded() {
+        stopConfetti()
+    }
+
+    /// V261217 -- stop and remove the confetti.
+    private func stopConfetti() {
+        confettiView?.stopConfetti()
+        confettiView?.removeFromSuperview()
+        confettiView = nil
+    }
+
     deinit {
+        // V261217 -- the confetti is stopped here too, for the case
+        // where the controller is deallocated without ever having
+        // disappeared (a logout, a root-view swap).
+        stopConfetti()
         logDeinit()
     }
     
@@ -143,7 +223,10 @@ final class ResultViewController: UIViewController {
                     AudioFeedbackManager.shared.playIfEnabled(.pass)
                     // V261213 — a success haptic on the pass screen.
                     AudioFeedbackManager.shared.playHaptic(.success)
-                    self?.confettiView.startConfetti()
+                    // V261217 -- optional chaining: the confetti view
+                    // is removed when the screen disappears, so it can
+                    // be nil by the time this fires.
+                    self?.confettiView?.startConfetti()
                     self?.buttonTakeNewTest.isHidden = false
                     self?.buttonTryAgain.isHidden = true
                 case .fail:

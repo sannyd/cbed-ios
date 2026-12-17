@@ -134,6 +134,30 @@ enum ReferralState {
         }
     }
 
+    /// The `UserDefaults` key for the "the drill has been launched"
+    /// flag.
+    private static let launchedKey = "referral_drill_launched"
+
+    /// Whether the challenge drill has already been launched for this
+    /// referral.
+    ///
+    /// V261217 -- this stops a re-launch loop.
+    ///
+    /// The drill is launched from several places (the Home screen's
+    /// `viewDidAppear`, the `SceneDelegate` on a warm launch, the
+    /// profile-ready notification).  If the student backs out of the
+    /// drill without finishing it, the referral code is still
+    /// pending, and the next `viewDidAppear` would launch the drill
+    /// all over again -- and again on every return to Home.
+    ///
+    /// The flag makes the drill a ONE-TIME launch per referral.  It is
+    /// cleared along with the rest of the state when the referral is
+    /// claimed.
+    static var hasLaunchedDrill: Bool {
+        get { UserDefaults.standard.bool(forKey: launchedKey) }
+        set { UserDefaults.standard.set(newValue, forKey: launchedKey) }
+    }
+
     /// Forget everything.
     ///
     /// It is called once the referral has been claimed, so a second
@@ -142,6 +166,7 @@ enum ReferralState {
         code = nil
         sectionId = nil
         score = nil
+        hasLaunchedDrill = false
     }
 }
 

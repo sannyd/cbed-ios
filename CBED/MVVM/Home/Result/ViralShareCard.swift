@@ -228,9 +228,71 @@ enum ViralShareCard {
 
     /// Draw the peer-challenge badge: a gold-outlined pill with the
     /// challenge text inside it.
+    ///
+    /// V261217 -- the pill now HUGS the text.
+    ///
+    /// It used to be a fixed 190pt tall rect with the text inset 26pt
+    /// from the top, so a single line of copy sat near the TOP of a
+    /// very tall pill with a wide band of empty gold below it.  The
+    /// text is now measured, the pill's height is derived from the
+    /// measured line, and the text is centred in it.
+    ///
+    /// The pill's width is still the full width of the rect it is
+    /// given, so the badge keeps the same generous horizontal
+    /// margins; only the height and the text's position change.
     private static func drawBadge(_ text: String, in rect: CGRect) {
+        var font = CardFont.bold(40)
+
+        // Measure the text, so the pill can be sized to it.
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        paragraph.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: gold,
+            .paragraphStyle: paragraph
+        ]
+        var attributed = NSAttributedString(string: text, attributes: attributes)
+
+        // The horizontal inset is the same as before, so the text
+        // still never touches the gold outline.
+        let horizontalInset: CGFloat = 44
+        let maxTextWidth = rect.width - (horizontalInset * 2)
+        var measured = attributed.size()
+        if measured.width > maxTextWidth, measured.width > 0 {
+            // Shrink to fit, exactly as `draw(..., shrinkToFit: true)`
+            // does, and re-measure.
+            var smaller = font
+            var size = measured
+            while size.width > maxTextWidth, size.width > 0 {
+                smaller = smaller.withSize(smaller.pointSize * 0.94)
+                var shrunk: [NSAttributedString.Key: Any] = attributes
+                shrunk[.font] = smaller
+                size = NSAttributedString(string: text, attributes: shrunk).size()
+            }
+            font = smaller
+            measured = size
+            var shrunk: [NSAttributedString.Key: Any] = attributes
+            shrunk[.font] = smaller
+            attributed = NSAttributedString(string: text, attributes: shrunk)
+        }
+
+        // The pill's height hugs the measured line, with the same
+        // breathing room the old inset gave (26pt above and below).
+        let verticalPadding: CGFloat = 26
+        let pillHeight = min(rect.height, measured.height + (verticalPadding * 2))
+
+        // The pill is centred VERTICALLY in the space it was given,
+        // so a shorter pill stays in the same place on the card.
+        let pillY = rect.midY - (pillHeight / 2)
+        let pillRect = CGRect(x: rect.minX, y: pillY,
+                              width: rect.width, height: pillHeight)
+
         let cg = UIGraphicsGetCurrentContext()
-        let path = CGPath(roundedRect: rect, cornerWidth: rect.height / 2, cornerHeight: rect.height / 2, transform: nil)
+        let path = CGPath(roundedRect: pillRect,
+                          cornerWidth: pillHeight / 2,
+                          cornerHeight: pillHeight / 2,
+                          transform: nil)
 
         cg?.setFillColor(UIColor.white.withAlphaComponent(0.06).cgColor)
         cg?.addPath(path)
@@ -241,14 +303,18 @@ enum ViralShareCard {
         cg?.addPath(path)
         cg?.strokePath()
 
-        // The badge text is inset from the pill's edges so it never
-        // touches the gold outline.
-        draw(text,
-             in: rect.insetBy(dx: 44, dy: 26),
-             font: CardFont.bold(40),
-             color: gold,
-             alignment: .center,
-             shrinkToFit: true)
+        // The text is drawn VERTICALLY CENTRED in the pill.
+        //
+        // `NSAttributedString.draw(in:)` puts the first line's
+        // ASCENDER at the top of the rect, so a single line in a
+        // taller rect sits at the top.  Centring the rect around
+        // the measured line's own centre is what puts the text in
+        // the middle of the pill.
+        let textRect = CGRect(x: pillRect.minX + horizontalInset,
+                              y: pillRect.midY - (measured.height / 2),
+                              width: pillRect.width - (horizontalInset * 2),
+                              height: measured.height)
+        attributed.draw(in: textRect)
     }
 
     // MARK: - The rank-flex card

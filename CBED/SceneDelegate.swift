@@ -109,17 +109,62 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     ///
     /// iOS delivers the Universal Link here rather than through
     /// `connectionOptions`, so the same capture runs.
+    ///
+    /// V261217 -- the drill is LAUNCHED from here, not only stored.
+    ///
+    /// This is the WARM launch path: the app was already running, so
+    /// `AppViewController.viewDidAppear` never runs again and the
+    /// pending challenge would sit there unclaimed -- which is
+    /// exactly the bug: tapping the link in Messages opened the app
+    /// and left the student on Home.
+    ///
+    /// The launch is deferred to the next run loop turn, because
+    /// `scene(_:continue:)` is called DURING the scene's activation
+    /// and the view hierarchy is not ready to be pushed onto yet.
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
         guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
               let url = userActivity.webpageURL else { return }
-        _ = ReferralChallengeLauncher.handle(url: url)
+        guard ReferralChallengeLauncher.handle(url: url) else { return }
+        launchChallengeDrillSoon()
     }
 
     /// V261216 -- the app's own scheme, while the app is running.
+    ///
+    /// V261217 -- as above, the drill is launched from here too.
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         for context in URLContexts {
-            _ = ReferralChallengeLauncher.handle(url: context.url)
+            guard ReferralChallengeLauncher.handle(url: context.url) else { continue }
+            launchChallengeDrillSoon()
+            return
         }
+    }
+
+    /// V261217 -- launch the pending challenge drill, shortly.
+    ///
+    /// The launch is deferred to the next run loop turn so the scene
+    /// has finished activating and the view hierarchy can be pushed
+    /// onto.
+    ///
+    /// It is attempted a second time a moment later, because a warm
+    /// launch may arrive BEFORE the student's token is available (a
+    /// guest who has just signed in), and the `AppViewController`'s
+    /// own attempt has already been and gone by then.
+    private func launchChallengeDrillSoon() {
+        DispatchQueue.main.async { [weak self] in
+            self?.launchChallengeDrill()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            self?.launchChallengeDrill()
+        }
+    }
+
+    /// V261217 -- launch the pending challenge drill.
+    private func launchChallengeDrill() {
+        // A guest has no token to fetch the section with, so there is
+        // nothing to launch yet.
+        guard hasAccessToken else { return }
+        guard ReferralState.code != nil else { return }
+        ReferralChallengeLauncher.launchIfPending()
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {

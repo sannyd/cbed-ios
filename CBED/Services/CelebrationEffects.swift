@@ -191,6 +191,19 @@ extension UIViewController {
     ///
     /// Used for the level-up celebration. The confetti view is added
     /// non-interactively so it never swallows a touch.
+    ///
+    /// V261217 -- the burst now ENDS.
+    ///
+    /// It used to add a `SwiftConfettiView` and start it, with
+    /// nothing ever stopping it: the emitter layer kept throwing
+    /// confetti for as long as the controller was alive.  On the
+    /// level-up celebration the student is taken to the next screen,
+    /// so the confetti kept falling over the screen BEHIND it.
+    ///
+    /// The burst is now stopped after a few seconds, and the view is
+    /// removed when it stops.  `SwiftConfettiView` is a
+    /// `CAEmitterLayer` host, so a layer with a `birthRate` of 0 still
+    /// holds its cells; removing the view is what actually lets it go.
     func burstConfetti(colors: [UIColor] = [.red, .green, .blue],
                        intensity: Float = 0.9) {
         let confetti = SwiftConfettiView(frame: view.bounds)
@@ -202,5 +215,11 @@ extension UIViewController {
         view.bringSubviewToFront(confetti)
 
         confetti.startConfetti()
+
+        // V261217 -- stop the burst and take the view away.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak confetti] in
+            confetti?.stopConfetti()
+            confetti?.removeFromSuperview()
+        }
     }
 }

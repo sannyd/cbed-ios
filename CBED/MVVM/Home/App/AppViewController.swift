@@ -97,11 +97,22 @@ final class AppViewController: UIViewController {
     }
 
     /// V261216 -- launch the challenge drill, if one is pending.
+    ///
+    /// V261217 -- the `navigationController?.topViewController === self`
+    /// guard is GONE.
+    ///
+    /// It was there to stop the launch from firing while a pushed
+    /// screen (the Result screen, the paywall) was on top of Home,
+    /// but it also meant the launch only ever happened from Home --
+    /// which is fine on a cold launch and useless on a warm one.
+    ///
+    /// The launcher now finds the top view controller itself and
+    /// pushes onto whatever stack is current, so the drill can be
+    /// launched from anywhere.
     private func tryLaunchChallengeDrill() {
         guard ReferralState.code != nil else { return }
         guard hasAccessToken else { return }
-        guard navigationController?.topViewController === self else { return }
-        ReferralChallengeLauncher.launchIfPending(from: self)
+        ReferralChallengeLauncher.launchIfPending()
     }
 
     deinit {

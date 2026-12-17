@@ -70,10 +70,23 @@ enum ReferralChallengeLauncher {
     /// controller is up and the student is signed in), because the
     /// drill needs a navigation stack to push onto and a token to
     /// fetch the section with.
-    static func launchIfPending(from viewController: UIViewController,
-                                useCase: SectionDetailUseCaseType = SectionDetailUseCase()) {
+    ///
+    /// V261217 -- the navigation stack is no longer passed in.  The
+    /// launcher finds the top view controller itself
+    /// (`UIApplication.topViewController`), so it can be driven from
+    /// the `SceneDelegate` on a warm launch as well as from the Home
+    /// screen on a cold one.
+    static func launchIfPending(useCase: SectionDetailUseCaseType = SectionDetailUseCase()) {
         guard ReferralState.code != nil else { return }
         guard hasAccessToken else { return }
+
+        // V261217 -- the drill is launched ONCE per referral.
+        //
+        // Without this, backing out of the drill would leave the
+        // referral pending and the next `viewDidAppear` would launch
+        // it again -- and again on every return to Home.
+        guard !ReferralState.hasLaunchedDrill else { return }
+        ReferralState.hasLaunchedDrill = true
 
         // Which section to open.
         //
@@ -82,6 +95,15 @@ enum ReferralChallengeLauncher {
         // own current Level 1 section, which is the drill they would
         // be doing anyway.
         guard let sectionId = ReferralState.sectionId ?? currentLevelOneSectionId() else { return }
+
+        // The stack to push onto.  Without one there is nowhere to
+        // push, so the pending challenge is cleared rather than left
+        // to rot.
+        guard let viewController = UIApplication.topViewController() else {
+            Log.e("Referral challenge: no view controller to push onto")
+            ReferralState.clear()
+            return
+        }
 
         fetchSection(id: sectionId, useCase: useCase) { [weak viewController] result in
             guard let viewController else { return }
@@ -99,20 +121,54 @@ enum ReferralChallengeLauncher {
     }
 
     /// Fetch a section by id.
+    ///
+    /// V261217 -- the `DisposeBag` is a STATIC property, not a local.
+    ///
+    /// It used to be a local `let disposeBag = DisposeBag()` inside
+    /// this method.  A `DisposeBag` disposes of everything it holds
+    /// when it DEALLOCATES, and this one deallocated the moment the
+    /// method returned -- which cancelled the in-flight request
+    /// before it ever came back.  The completion handler therefore
+    /// never ran, the exam was never pushed, and the student landed on
+    /// Home with the referral code sitting in `UserDefaults` and
+    /// nothing to show for it.
+    ///
+    /// A static bag lives as long as the process, so the request
+    /// completes.
+    private static let fetchDisposeBag = DisposeBag()
+
     private static func fetchSection(id: Int,
                                      useCase: SectionDetailUseCaseType,
                                      completion: @escaping (Result<SectionDetailM, Error>) -> Void) {
-        let disposeBag = DisposeBag()
         useCase.getSectionByID(id: id)
             .subscribe(onSuccess: { completion(.success($0)) },
                        onFailure: { completion(.failure($0)) })
-            .disposed(by: disposeBag)
+            .disposed(by: fetchDisposeBag)
     }
 
     /// Push the exam straight onto the stack.
     private static func pushExam(sectionDetail: SectionDetailM,
                                  from viewController: UIViewController) {
-        guard let navigationController = viewController.navigationController else { return }
+        // V261217 -- the navigation controller is found by walking UP
+        // from the view controller, and by falling back to the app's
+        // own top view controller.
+        //
+        // On a warm launch the top view controller is the tab bar's
+        // selected child (not a navigation controller's root), so
+        // `viewController.navigationController` can be nil even though
+        // there IS a stack to push onto.
+        let navigationController = viewController.navigationController
+            ?? (viewController as? UINavigationController)
+            ?? (UIApplication.topViewController() as? UINavigationController)
+        guard let navigationController else {
+            Log.e("Referral challenge: no navigation controller to push onto")
+            // V261217 -- the drill could not be launched, so the
+            // pending referral is cleared.  Otherwise the one-time
+            // launch flag would stay set and the drill could never
+            // be launched again.
+            ReferralState.clear()
+            return
+        }
 
         let examVC: ExamViewController = StoryboardManager.getVCFromHomeSB()
         examVC.viewModel = .init(useCase: ExamUseCase(),
